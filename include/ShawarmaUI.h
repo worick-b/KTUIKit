@@ -1955,21 +1955,22 @@ public:
         modalBlocking = savedModalState.modalBlocking;
     }
 
-    void AutoResizeWindowHeight() {
-        if (!hwnd || !activePopupId.empty() || IsZoomed(hwnd)) return;
-        int neededClientH = cursorY + S(style.windowPadding);
-        RECT rcClient = {}, rcWindow = {};
+    int pendingAutoResizeH = 0;
+
+    void AutoResizeWindowHeight(int minHeightLogical = 150) {
+        if (!hwnd) return;
+        int desiredClientH = cursorY + S(style.windowPadding);
+        int minClientH = S(minHeightLogical);
+        if (desiredClientH < minClientH) desiredClientH = minClientH;
+
+        RECT rcClient{}, rcWin{};
         GetClientRect(hwnd, &rcClient);
-        GetWindowRect(hwnd, &rcWindow);
+        GetWindowRect(hwnd, &rcWin);
+        int curClientH = rcClient.bottom - rcClient.top;
 
-        int currentClientH = rcClient.bottom - rcClient.top;
-        int borderH = (rcWindow.bottom - rcWindow.top) - currentClientH;
-
-        if (neededClientH > S(50) && std::abs(currentClientH - neededClientH) > 2) {
-            int winW = rcWindow.right - rcWindow.left;
-            int winH = neededClientH + borderH;
-            SetWindowPos(hwnd, nullptr, 0, 0, winW, winH, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
-            RequestRedraw(true);
+        if (std::abs(curClientH - desiredClientH) > 2) {
+            int nonClientH = (rcWin.bottom - rcWin.top) - curClientH;
+            pendingAutoResizeH = desiredClientH + nonClientH;
         }
     }
 
@@ -2546,7 +2547,9 @@ private:
                         D2D1::RenderTargetProperties(),
                         D2D1::HwndRenderTargetProperties(hwnd, sz),
                         &d2dHwndTarget)) && d2dHwndTarget) {
-                    d2dHwndTarget->SetDpi(96.0f, 96.0f);
+                        d2dHwndTarget->SetDpi(96.0f, 96.0f);
+                        d2dHwndTarget->SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_CLEARTYPE);
+                    d2dHwndTarget->SetAntialiasMode(D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
                     if (SUCCEEDED(d2dHwndTarget->CreateSolidColorBrush(D2D1::ColorF(1, 1, 1), &d2dBrush))) {
                         activeD2D = true;
                     }
@@ -3392,6 +3395,9 @@ private:
                 clientH = HIWORD(lParam);
                 if (activeD2D && d2dHwndTarget && clientW > 0 && clientH > 0) {
                     d2dHwndTarget->Resize(D2D1::SizeU(clientW, clientH));
+					d2dHwndTarget->SetDpi(96.0f, 96.0f);
+					d2dHwndTarget->SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_CLEARTYPE);
+					d2dHwndTarget->SetAntialiasMode(D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
                 }
                 RequestRedraw(true);
                 return 0;
@@ -3549,6 +3555,14 @@ private:
                             if (!activeD2D) {
                                 RequestRedraw(true);
                             }
+                        }
+						if (pendingAutoResizeH > 0 && hwnd) {
+                            int targetH = pendingAutoResizeH;
+                            pendingAutoResizeH = 0;
+                            RECT rcWin{};
+                            GetWindowRect(hwnd, &rcWin);
+                            SetWindowPos(hwnd, nullptr, 0, 0, rcWin.right - rcWin.left, targetH,
+                                         SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
                         }
                     } else {
                         EnsureBackBuffer(realDC, clientW, clientH);
