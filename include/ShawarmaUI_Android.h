@@ -662,11 +662,13 @@ public:
             DrawRoundRect(ps.left, ps.startY, w, h, S(style.rounding), bg, Color(0, 0, 0, 0));
 
             if (vg && w > 0 && h > 0) {
+                Color topRim = (bdr.a > 0) ? bdr : Color(255, 255, 255, 75);
+                Color botRim(topRim.r, topRim.g, topRim.b, static_cast<uint8_t>(topRim.a * 0.35f));
                 NVGpaint glassBorder = nvgLinearGradient(
                     vg, static_cast<float>(ps.left), static_cast<float>(ps.startY),
                     static_cast<float>(ps.left), static_cast<float>(panelBottom),
-                    nvgRGBA(255, 255, 255, 75),
-                    nvgRGBA(255, 255, 255, 18)
+                    topRim.ToNVG(),
+                    botRim.ToNVG()
                 );
                 nvgBeginPath(vg);
                 nvgRoundedRect(vg, ps.left + 0.5f, ps.startY + 0.5f, w - 1.0f, h - 1.0f, r);
