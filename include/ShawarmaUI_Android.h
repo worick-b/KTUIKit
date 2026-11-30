@@ -413,9 +413,11 @@ public:
 
         if (touchIsDraggingScroll) {
             if (activeScrollChildId != 0) {
-                childScrollMap.try_emplace(activeScrollChildId, 0.0f).first->second -= static_cast<float>(dy);
+                float maxChild = std::max(0.0f, childMaxScrollMap[activeScrollChildId]);
+                float& s = childScrollMap.try_emplace(activeScrollChildId, 0.0f).first->second;
+                s = std::clamp(s - static_cast<float>(dy), 0.0f, maxChild);
             } else if (style.enableWindowScroll && lastMaxWinScroll > 0.0f) {
-                windowScrollY -= static_cast<float>(dy);
+                windowScrollY = std::clamp(windowScrollY - static_cast<float>(dy), 0.0f, lastMaxWinScroll);
             }
         }
         RequestRedraw(false);
@@ -2102,8 +2104,11 @@ private:
 
         int pad = S(style.windowPadding);
         int topStart = (safeAreaTop > 0) ? (safeAreaTop + S(2)) : pad;
-        if (!style.enableWindowScroll) windowScrollY = 0.0f;
-        windowScrollY = std::max(0.0f, windowScrollY);
+        if (!style.enableWindowScroll || lastMaxWinScroll <= 0.0f) {
+            windowScrollY = 0.0f;
+        } else {
+            windowScrollY = std::clamp(windowScrollY, 0.0f, lastMaxWinScroll);
+        }
 
         regionLeft = pad;
         regionRight = clientW - pad;
