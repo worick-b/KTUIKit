@@ -417,6 +417,7 @@ public:
             }
         }
         RequestRedraw(false);
+    }
 
     void OnTouchUp(int x, int y) {
         touchPos = { x, y };
