@@ -1,29 +1,44 @@
 #pragma once
+
 #include <GLES3/gl3.h>
 #include <android/log.h>
 #include "nanovg.h"
 
-#include <string>
-#include <vector>
-#include <unordered_map>
-#include <functional>
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstdint>
-#include <chrono>
+#include <functional>
+#include <string>
+#include <string_view>
+#include <unordered_map>
+#include <utility>
+#include <vector>
 
 namespace ShawarmaUI {
 
 struct Color {
-    uint8_t r, g, b, a;
-    constexpr Color(uint8_t r = 255, uint8_t g = 255, uint8_t b = 255, uint8_t a = 255) : r(r), g(g), b(b), a(a) {}
-    uint32_t Pack() const { return (uint32_t(a) << 24) | (uint32_t(r) << 16) | (uint32_t(g) << 8) | uint32_t(b); }
+    uint8_t r = 255;
+    uint8_t g = 255;
+    uint8_t b = 255;
+    uint8_t a = 255;
 
-    NVGcolor ToNVG() const {
+    constexpr Color() noexcept = default;
+    constexpr Color(uint8_t red, uint8_t green, uint8_t blue, uint8_t alpha = 255) noexcept
+        : r(red), g(green), b(blue), a(alpha) {}
+
+    [[nodiscard]] constexpr uint32_t Pack() const noexcept {
+        return (static_cast<uint32_t>(a) << 24) |
+               (static_cast<uint32_t>(r) << 16) |
+               (static_cast<uint32_t>(g) << 8)  |
+               static_cast<uint32_t>(b);
+    }
+
+    [[nodiscard]] NVGcolor ToNVG() const noexcept {
         return nvgRGBA(r, g, b, a);
     }
 
-    static Color Lerp(Color a, Color b, float t) {
+    [[nodiscard]] static Color Lerp(Color a, Color b, float t) noexcept {
         t = std::clamp(t, 0.0f, 1.0f);
         return Color(
             static_cast<uint8_t>(std::round(a.r + (b.r - a.r) * t)),
@@ -34,12 +49,13 @@ struct Color {
     }
 };
 
-enum class Theme {
+enum class Theme : uint8_t {
     TealGold = 0,
     NeonRed,
     CyberPurple,
     RoseGold,
-    LightClean
+    LightClean,
+    Count
 };
 
 struct Style {
@@ -75,25 +91,28 @@ struct Style {
     Color danger            = Color(229, 115, 115, 255);
     Color accent            = Color(248, 212, 108, 255);
 
-    // Dimensões confortáveis para toque no Android (em dp)
-    int windowPadding   = 10;
-    int framePaddingX   = 10;
-    int framePaddingY   = 7;
-    int itemSpacingX    = 8;
-    int itemSpacingY    = 8;
-    int rounding        = 8;
-    int touchHeight     = 38;
-    int animFps         = 30;
-    int backdropFps     = 15;
+    int windowPadding       = 10;
+    int framePaddingX       = 10;
+    int framePaddingY       = 7;
+    int itemSpacingX        = 8;
+    int itemSpacingY        = 8;
+    int rounding            = 8;
+    int touchHeight         = 38;
+    int animFps             = 30;
+    int backdropFps         = 15;
     bool enableWindowScroll = true;
 };
 
 struct RectI {
-    int left = 0, top = 0, right = 0, bottom = 0;
+    int left = 0;
+    int top = 0;
+    int right = 0;
+    int bottom = 0;
 };
 
 struct PointI {
-    int x = -1, y = -1;
+    int x = -1;
+    int y = -1;
 };
 
 class Context {
@@ -109,68 +128,78 @@ public:
     std::function<void()> onRequestRedraw;
     std::function<void(bool show)> onShowKeyboard;
 
-    struct PanelScope {
+    struct [[nodiscard]] PanelScope {
         Context& ctx;
-        bool active;
-        PanelScope(Context& c, const std::string& title, Color col, int customW) : ctx(c), active(true) {
+        bool active = true;
+        PanelScope(Context& c, std::string_view title, Color col, int customW) : ctx(c) {
             ctx.BeginPanel(title, col, customW);
         }
         ~PanelScope() { if (active) ctx.EndPanel(); }
-        explicit operator bool() const { return active; }
+        PanelScope(const PanelScope&) = delete;
+        PanelScope& operator=(const PanelScope&) = delete;
+        explicit operator bool() const noexcept { return active; }
     };
 
-    struct ChildScope {
+    struct [[nodiscard]] ChildScope {
         Context& ctx;
-        bool active;
-        ChildScope(Context& c, const std::string& id, int w, int h, bool border) : ctx(c), active(true) {
+        bool active = true;
+        ChildScope(Context& c, std::string_view id, int w, int h, bool border) : ctx(c) {
             ctx.BeginChild(id, w, h, border);
         }
         ~ChildScope() { if (active) ctx.EndChild(); }
-        explicit operator bool() const { return active; }
+        ChildScope(const ChildScope&) = delete;
+        ChildScope& operator=(const ChildScope&) = delete;
+        explicit operator bool() const noexcept { return active; }
     };
 
-    struct DisabledScope {
+    struct [[nodiscard]] DisabledScope {
         Context& ctx;
-        bool active;
-        DisabledScope(Context& c, bool disabled) : ctx(c), active(true) {
+        bool active = true;
+        DisabledScope(Context& c, bool disabled) : ctx(c) {
             ctx.BeginDisabled(disabled);
         }
         ~DisabledScope() { if (active) ctx.EndDisabled(); }
-        explicit operator bool() const { return active; }
+        DisabledScope(const DisabledScope&) = delete;
+        DisabledScope& operator=(const DisabledScope&) = delete;
+        explicit operator bool() const noexcept { return active; }
     };
 
-    struct ModalScope {
+    struct [[nodiscard]] ModalScope {
         Context& ctx;
-        bool open;
-        ModalScope(Context& c, const std::string& id, int w, int h) : ctx(c) {
+        bool open = false;
+        ModalScope(Context& c, std::string_view id, int w, int h) : ctx(c) {
             open = ctx.BeginPopupModal(id, w, h);
         }
         ~ModalScope() { if (open) ctx.EndPopupModal(); }
-        explicit operator bool() const { return open; }
+        ModalScope(const ModalScope&) = delete;
+        ModalScope& operator=(const ModalScope&) = delete;
+        explicit operator bool() const noexcept { return open; }
     };
 
-    struct IdScope {
+    struct [[nodiscard]] IdScope {
         Context& ctx;
         IdScope(Context& c, int id) : ctx(c) { ctx.PushID(id); }
-        IdScope(Context& c, const std::string& id) : ctx(c) { ctx.PushID(id); }
+        IdScope(Context& c, std::string_view id) : ctx(c) { ctx.PushID(id); }
         ~IdScope() { ctx.PopID(); }
-        explicit operator bool() const { return true; }
+        IdScope(const IdScope&) = delete;
+        IdScope& operator=(const IdScope&) = delete;
+        explicit operator bool() const noexcept { return true; }
     };
 
-    PanelScope Panel(const std::string& titleUtf8 = "", Color titleColor = Color(0, 0, 0, 0), int customWidth = -1) {
+    PanelScope Panel(std::string_view titleUtf8 = "", Color titleColor = Color(0, 0, 0, 0), int customWidth = -1) {
         return PanelScope(*this, titleUtf8, titleColor, customWidth);
     }
-    ChildScope Child(const std::string& idStr, int customW = -1, int customH = 220, bool border = true) {
+    ChildScope Child(std::string_view idStr, int customW = -1, int customH = 220, bool border = true) {
         return ChildScope(*this, idStr, customW, customH, border);
     }
     DisabledScope Disabled(bool disabled = true) {
         return DisabledScope(*this, disabled);
     }
-    ModalScope Modal(const std::string& id, int customW = 340, int customH = 160) {
+    ModalScope Modal(std::string_view id, int customW = 340, int customH = 160) {
         return ModalScope(*this, id, customW, customH);
     }
     IdScope ID(int id) { return IdScope(*this, id); }
-    IdScope ID(const std::string& id) { return IdScope(*this, id); }
+    IdScope ID(std::string_view id) { return IdScope(*this, id); }
 
     void PushID(int intId) {
         uint32_t seed = idStack.empty() ? 2166136261u : idStack.back();
@@ -179,7 +208,7 @@ public:
         idStack.push_back(seed);
     }
 
-    void PushID(const std::string& strId) {
+    void PushID(std::string_view strId) {
         uint32_t seed = idStack.empty() ? 2166136261u : idStack.back();
         for (unsigned char c : strId) {
             seed ^= c;
@@ -303,11 +332,11 @@ public:
     }
 
     void CycleTheme() {
-        int next = (static_cast<int>(currentTheme) + 1) % 5;
+        int next = (static_cast<int>(currentTheme) + 1) % static_cast<int>(Theme::Count);
         ApplyTheme(static_cast<Theme>(next));
     }
 
-    const char* GetCurrentThemeName() const {
+    [[nodiscard]] std::string_view GetCurrentThemeName() const noexcept {
         switch (currentTheme) {
             case Theme::NeonRed:     return "Neon Red";
             case Theme::CyberPurple: return "Cyber Purple";
@@ -318,7 +347,8 @@ public:
     }
 
     bool ThemeSwitcherButton(int customW = 145, int customH = 34) {
-        std::string label = std::string("Tema: ") + GetCurrentThemeName();
+        std::string label = "Tema: ";
+        label.append(GetCurrentThemeName());
         if (Button(label, customW, customH)) {
             CycleTheme();
             RequestRedraw(true);
@@ -349,7 +379,7 @@ public:
 
     bool LoadIconFontFromMemory(const uint8_t* ttfData, int dataSize) {
         if (!vg || !ttfData || dataSize <= 0 || fontRegularId < 0) return false;
-        unsigned char* ptr = const_cast<unsigned char*>(reinterpret_cast<const unsigned char*>(ttfData));
+        auto* ptr = const_cast<unsigned char*>(reinterpret_cast<const unsigned char*>(ttfData));
         int iconId = nvgCreateFontMem(vg, "shawarma-icons", ptr, dataSize, 0);
         if (iconId < 0) return false;
 
@@ -370,7 +400,7 @@ public:
         vg = nullptr;
     }
 
-    void SetSafeAreaInsets(int topPx, int bottomPx) {
+    void SetSafeAreaInsets(int topPx, int bottomPx) noexcept {
         safeAreaTop = std::max(0, topPx);
         safeAreaBottom = std::max(0, bottomPx);
     }
@@ -378,7 +408,7 @@ public:
     void RequestRedraw(bool force = false) {
         if (!onRequestRedraw) return;
         uint64_t now = NowMs();
-        uint64_t intervalMs = (style.animFps > 0) ? (1000ULL / style.animFps) : 33ULL;
+        uint64_t intervalMs = (style.animFps > 0) ? (1000ULL / static_cast<uint64_t>(style.animFps)) : 33ULL;
         if (force || (now - lastRedrawRequestMs >= intervalMs)) {
             lastRedrawRequestMs = now;
             onRequestRedraw();
@@ -402,9 +432,16 @@ public:
         lastTouchDragPos = { x, y };
         touchPos = { x, y };
 
+        float maxChildScroll = 0.0f;
+        if (activeScrollChildId != 0) {
+            if (auto it = childMaxScrollMap.find(activeScrollChildId); it != childMaxScrollMap.end()) {
+                maxChildScroll = std::max(0.0f, it->second);
+            }
+        }
+
         if (!touchIsDraggingScroll && activeDragId == 0) {
             int totalMove = std::abs(x - touchStartPos.x) + std::abs(y - touchStartPos.y);
-            bool canScrollChild = (activeScrollChildId != 0) && (childMaxScrollMap[activeScrollChildId] > 0.0f);
+            bool canScrollChild = (activeScrollChildId != 0) && (maxChildScroll > 0.0f);
             bool canScrollWindow = style.enableWindowScroll && (lastMaxWinScroll > 0.0f);
             if (totalMove > S(8) && (canScrollChild || canScrollWindow)) {
                 touchIsDraggingScroll = true;
@@ -413,9 +450,8 @@ public:
 
         if (touchIsDraggingScroll) {
             if (activeScrollChildId != 0) {
-                float maxChild = std::max(0.0f, childMaxScrollMap[activeScrollChildId]);
                 float& s = childScrollMap.try_emplace(activeScrollChildId, 0.0f).first->second;
-                s = std::clamp(s - static_cast<float>(dy), 0.0f, maxChild);
+                s = std::clamp(s - static_cast<float>(dy), 0.0f, maxChildScroll);
             } else if (style.enableWindowScroll && lastMaxWinScroll > 0.0f) {
                 windowScrollY = std::clamp(windowScrollY - static_cast<float>(dy), 0.0f, lastMaxWinScroll);
             }
@@ -433,9 +469,9 @@ public:
         RequestRedraw(true);
     }
 
-    void OnTextCommit(const std::string& utf8Text) {
+    void OnTextCommit(std::string_view utf8Text) {
         if (focusedInputId != 0 && !utf8Text.empty()) {
-            pendingTextCommits.push_back(utf8Text);
+            pendingTextCommits.emplace_back(utf8Text);
             RequestRedraw(true);
         }
     }
@@ -488,9 +524,11 @@ public:
         nvgEndFrame(vg);
     }
 
-    bool HasActiveAnimations() const { return hasActiveAnimations || hasBackdropAnimation; }
+    [[nodiscard]] bool HasActiveAnimations() const noexcept {
+        return hasActiveAnimations || hasBackdropAnimation;
+    }
 
-    int GetNextFrameDelayMs() const {
+    [[nodiscard]] int GetNextFrameDelayMs() const noexcept {
         if (hasActiveAnimations) return (style.animFps > 0) ? (1000 / style.animFps) : 33;
         if (hasBackdropAnimation) return (style.backdropFps > 0) ? (1000 / style.backdropFps) : 66;
         return 0;
@@ -498,27 +536,31 @@ public:
 
     // --- LAYOUT E CONTROLE FLUENTE ---
 
-    int GetAvailWidth() const { return std::max(0, regionRight - cursorX); }
+    [[nodiscard]] int GetAvailWidth() const noexcept { return std::max(0, regionRight - cursorX); }
 
-    int GetTextWidth(const std::string& textUtf8, bool bold = false) {
+    [[nodiscard]] int GetTextWidth(std::string_view textUtf8, bool bold = false) {
         int px = CalcTextWidth(StripIdSuffix(textUtf8), bold);
         return (dpiScale > 0.0f) ? static_cast<int>(std::ceil(px / dpiScale)) : px;
     }
 
-    Context& SetCursorPos(int x, int y) {
+    Context& SetCursorPos(int x, int y) noexcept {
         cursorX = x;
         cursorY = y;
         return *this;
     }
 
-    int GetCursorX() const { return cursorX; }
-    int GetCursorY() const { return cursorY; }
-    int GetClientWidth() const { return clientW; }
-    int GetClientHeight() const { return clientH; }
-    int GetLogicalWidth() const { return (dpiScale > 0.0f) ? static_cast<int>(clientW / dpiScale) : clientW; }
-    int GetLogicalHeight() const { return (dpiScale > 0.0f) ? static_cast<int>(clientH / dpiScale) : clientH; }
+    [[nodiscard]] int GetCursorX() const noexcept { return cursorX; }
+    [[nodiscard]] int GetCursorY() const noexcept { return cursorY; }
+    [[nodiscard]] int GetClientWidth() const noexcept { return clientW; }
+    [[nodiscard]] int GetClientHeight() const noexcept { return clientH; }
+    [[nodiscard]] int GetLogicalWidth() const noexcept {
+        return (dpiScale > 0.0f) ? static_cast<int>(clientW / dpiScale) : clientW;
+    }
+    [[nodiscard]] int GetLogicalHeight() const noexcept {
+        return (dpiScale > 0.0f) ? static_cast<int>(clientH / dpiScale) : clientH;
+    }
 
-    Context& SameLineWrap(int nextItemWidth) {
+    Context& SameLineWrap(int nextItemWidth) noexcept {
         int nextX = lastItemRight + S(style.itemSpacingX);
         if (nextX + S(nextItemWidth) <= regionRight) {
             cursorX = nextX;
@@ -529,29 +571,29 @@ public:
         return *this;
     }
 
-    Context& AlignTextToFramePadding() {
+    Context& AlignTextToFramePadding() noexcept {
         alignTextToFrame = true;
         return *this;
     }
 
-    Context& AlignText() {
+    Context& AlignText() noexcept {
         return AlignTextToFramePadding();
     }
 
-    Context& SameLine(int offsetX = 0) {
+    Context& SameLine(int offsetX = 0) noexcept {
         if (offsetX > 0) cursorX = regionLeft + S(offsetX);
         else cursorX = lastItemRight + S(style.itemSpacingX);
         cursorY = lastItemTop;
         return *this;
     }
 
-    Context& SameLineRight(int offsetFromRight) {
+    Context& SameLineRight(int offsetFromRight) noexcept {
         cursorX = std::max(regionLeft, regionRight - S(offsetFromRight));
         cursorY = lastItemTop;
         return *this;
     }
 
-    Context& Spacing(int dp = -1) {
+    Context& Spacing(int dp = -1) noexcept {
         cursorY += (dp < 0) ? S(style.itemSpacingY) : S(dp);
         return *this;
     }
@@ -565,8 +607,8 @@ public:
         return *this;
     }
 
-    Context& SeparatorText(const std::string& labelUtf8, Color labelCol = Color(0, 0, 0, 0)) {
-        std::string disp = StripIdSuffix(labelUtf8);
+    Context& SeparatorText(std::string_view labelUtf8, Color labelCol = Color(0, 0, 0, 0)) {
+        std::string disp(StripIdSuffix(labelUtf8));
         int h = S(22);
         int y = cursorY;
         int l = regionLeft, r = regionRight;
@@ -590,7 +632,7 @@ public:
         return *this;
     }
 
-    Context& Columns(int count) {
+    Context& Columns(int count) noexcept {
         if (count <= 1) {
             colCount = 1;
             colIndex = 0;
@@ -610,7 +652,7 @@ public:
         return *this;
     }
 
-    Context& NextColumn() {
+    Context& NextColumn() noexcept {
         if (colCount <= 1) return *this;
         colMaxY = std::max(colMaxY, cursorY);
         colIndex = (colIndex + 1) % colCount;
@@ -624,14 +666,14 @@ public:
 
     // --- CONTAINERS (PAINÉIS E ÁREA COM SCROLL POR TOQUE) ---
 
-    void BeginPanel(const std::string& titleUtf8 = "", Color titleColor = Color(0, 0, 0, 0), int customWidth = -1) {
+    void BeginPanel(std::string_view titleUtf8 = "", Color titleColor = Color(0, 0, 0, 0), int customWidth = -1) {
         PanelState ps{};
         ps.startY = cursorY;
         ps.left = cursorX;
         ps.right = (customWidth > 0) ? (cursorX + S(customWidth)) : regionRight;
         ps.savedRegionLeft = regionLeft;
         ps.savedRegionRight = regionRight;
-        ps.title = StripIdSuffix(titleUtf8);
+        ps.title = std::string(StripIdSuffix(titleUtf8));
         ps.titleColor = (titleColor.a > 0) ? titleColor : style.accent;
         panelStack.push_back(std::move(ps));
 
@@ -663,7 +705,7 @@ public:
         Color bg = style.panelBg;
         Color bdr = style.border;
 
-        auto drawSelf = [=]() {
+        auto drawSelf = [this, ps = std::move(ps), pad, panelBottom, w, h, r, bg, bdr]() mutable {
             DrawRoundRect(ps.left, ps.startY, w, h, S(style.rounding), bg, Color(0, 0, 0, 0));
 
             if (vg && w > 0 && h > 0) {
@@ -713,8 +755,10 @@ public:
         cursorY = panelBottom + S(style.itemSpacingY);
     }
 
-    void BeginChild(const std::string& idStr, int customW = -1, int customH = 220, bool border = true) {
-        int id = HashString("child_" + idStr);
+    void BeginChild(std::string_view idStr, int customW = -1, int customH = 220, bool border = true) {
+        std::string key = "child_";
+        key.append(idStr);
+        int id = HashString(key);
         int w = (customW < 0) ? GetAvailWidth() : S(customW);
         int bottomSafe = S(style.windowPadding);
         int h = (customH <= 0) ? std::max(S(80), clientH - cursorY - bottomSafe) : S(customH);
@@ -814,12 +858,12 @@ public:
 
     // --- WIDGETS ---
 
-    Context& Text(const std::string& textUtf8, bool bold = false) {
+    Context& Text(std::string_view textUtf8, bool bold = false) {
         return TextColored(style.text, textUtf8, bold);
     }
 
-    Context& TextColored(Color color, const std::string& textUtf8, bool bold = false) {
-        std::string disp = StripIdSuffix(textUtf8);
+    Context& TextColored(Color color, std::string_view textUtf8, bool bold = false) {
+        std::string disp(StripIdSuffix(textUtf8));
         int offsetY = alignTextToFrame ? S(8) : 0;
         alignTextToFrame = false;
         if (IsDisabled()) color = style.disabledText;
@@ -829,15 +873,15 @@ public:
         int drawW = std::min(w + S(4), GetAvailWidth());
         int x = cursorX, y = cursorY + offsetY;
 
-        QueueOrDraw([=]() {
+        QueueOrDraw([this, x, y, drawW, h, disp = std::move(disp), color, bold]() {
             DrawTextInternal(x, y, drawW, h, disp, color, bold, ALIGN_LEFT);
         });
         AdvanceCursor(drawW, h);
         return *this;
     }
 
-    Context& TextWrapped(const std::string& textUtf8, Color color = Color(0, 0, 0, 0), bool bold = false) {
-        std::string disp = StripIdSuffix(textUtf8);
+    Context& TextWrapped(std::string_view textUtf8, Color color = Color(0, 0, 0, 0), bool bold = false) {
+        std::string_view disp = StripIdSuffix(textUtf8);
         Color col = (color.a > 0) ? color : style.text;
         if (IsDisabled()) col = style.disabledText;
         else col = EnsureContrast(col);
@@ -854,11 +898,11 @@ public:
         for (size_t i = 0; i < lines.size(); ++i) {
             int ly = startY + static_cast<int>(i) * (lineH + innerGap);
             std::string lineStr = lines.at(i);
-            QueueOrDraw([=]() {
-                if (!lineStr.empty()) {
+            if (!lineStr.empty()) {
+                QueueOrDraw([this, startX, ly, availW, lineH, lineStr = std::move(lineStr), col, bold]() {
                     DrawTextInternal(startX, ly, availW, lineH, lineStr, col, bold, ALIGN_LEFT);
-                }
-            });
+                });
+            }
         }
 
         int totalH = lines.empty()
@@ -868,10 +912,10 @@ public:
         return *this;
     }
 
-    Context& Badge(const std::string& textUtf8, Color accentColor = Color(0, 0, 0, 0)) {
+    Context& Badge(std::string_view textUtf8, Color accentColor = Color(0, 0, 0, 0)) {
         if (accentColor.a == 0) accentColor = style.accent;
         accentColor = EnsureContrast(accentColor);
-        std::string disp = StripIdSuffix(textUtf8);
+        std::string disp(StripIdSuffix(textUtf8));
         int padX = S(10);
         int h = S(24);
         int textW = CalcTextWidth(disp, true);
@@ -881,7 +925,7 @@ public:
         Color bgCol = Color::Lerp(style.panelBg, accentColor, 0.20f);
         Color borderCol = Color::Lerp(style.panelBg, accentColor, 0.68f);
 
-        QueueOrDraw([=]() {
+        QueueOrDraw([this, x, y, w, h, padX, bgCol, borderCol, disp = std::move(disp), accentColor]() {
             DrawRoundRect(x, y, w, h, h / 2, bgCol, borderCol);
             DrawTextInternal(x + padX, y, std::max(0, w - padX * 2), h, disp, accentColor, true, ALIGN_CENTER);
         });
@@ -889,9 +933,10 @@ public:
         return *this;
     }
 
-    Context& KeyValue(const std::string& keyUtf8, const std::string& valUtf8, Color valColor = Color(0, 0, 0, 0)) {
-        std::string dispKey = StripIdSuffix(keyUtf8) + ": ";
-        std::string dispVal = StripIdSuffix(valUtf8);
+    Context& KeyValue(std::string_view keyUtf8, std::string_view valUtf8, Color valColor = Color(0, 0, 0, 0)) {
+        std::string dispKey(StripIdSuffix(keyUtf8));
+        dispKey.append(": ");
+        std::string_view dispVal = StripIdSuffix(valUtf8);
         int lineH = S(22);
         int innerGap = S(2);
         int x = cursorX, y = cursorY;
@@ -906,10 +951,11 @@ public:
         int valLogicalW = (dpiScale > 0.0f) ? static_cast<int>(valW / dpiScale) : valW;
         if (valLogicalW < 40) valLogicalW = (dpiScale > 0.0f) ? static_cast<int>(availW / dpiScale) : availW;
 
-        const auto& valLines = WrapTextCached(dispVal, valLogicalW, true);
+        std::vector<std::string> valLines = WrapTextCached(dispVal, valLogicalW, true);
         bool putOnNextLine = (valW < S(40)) && !dispVal.empty();
+        int totalRows = std::max(1, static_cast<int>(valLines.size()) + (putOnNextLine ? 1 : 0));
 
-        QueueOrDraw([=]() {
+        QueueOrDraw([this, x, y, keyW, valW, availW, lineH, innerGap, dispKey = std::move(dispKey), kCol, vCol, putOnNextLine, valLines = std::move(valLines)]() {
             DrawTextInternal(x, y, keyW, lineH, dispKey, kCol, false, ALIGN_LEFT);
             for (size_t i = 0; i < valLines.size(); ++i) {
                 int vx = (i == 0 && !putOnNextLine) ? (x + keyW) : x;
@@ -921,30 +967,32 @@ public:
             }
         });
 
-        int totalRows = std::max(1, static_cast<int>(valLines.size()) + (putOnNextLine ? 1 : 0));
         int totalH = totalRows * lineH + (totalRows - 1) * innerGap;
         AdvanceCursor(availW, totalH);
         return *this;
     }
 
-    Context& InputTextReadOnly(const std::string& textUtf8, int customWidth = -1) {
+    Context& InputTextReadOnly(std::string_view textUtf8, int customWidth = -1) {
         int availW = GetAvailWidth();
         int w = (customWidth < 0) ? availW : std::min(S(customWidth), availW);
         int h = S(style.touchHeight);
         int x = cursorX, y = cursorY;
+        std::string textCopy(textUtf8);
 
-        QueueOrDraw([=]() {
+        QueueOrDraw([this, x, y, w, h, textCopy = std::move(textCopy)]() {
             DrawRoundRect(x, y, w, h, S(style.rounding), style.frameBg, style.border);
-            DrawTextInternal(x + S(10), y, std::max(0, w - S(20)), h, textUtf8,
-                             textUtf8.empty() ? style.textDim : style.text, false, ALIGN_LEFT);
+            DrawTextInternal(x + S(10), y, std::max(0, w - S(20)), h, textCopy,
+                             textCopy.empty() ? style.textDim : style.text, false, ALIGN_LEFT);
         });
         AdvanceCursor(w, h);
         return *this;
     }
 
-    bool InputText(const std::string& idStr, std::string& bufferUtf8, const std::string& placeholderUtf8 = "",
+    bool InputText(std::string_view idStr, std::string& bufferUtf8, std::string_view placeholderUtf8 = "",
                    int customWidth = -1, bool isPassword = false) {
-        int id = HashString("inp_" + idStr);
+        std::string key = "inp_";
+        key.append(idStr);
+        int id = HashString(key);
         int availW = GetAvailWidth();
         int w = (customWidth < 0) ? availW : std::min(S(customWidth), availW);
         int h = S(style.touchHeight);
@@ -998,8 +1046,10 @@ public:
         float focusT = Animate(id * 2, focused ? 1.0f : 0.0f, 16.0f);
         Color bgCol = disabled ? style.disabledBg : Color::Lerp(style.frameBg, style.frameHover, focusT);
         Color borderCol = focused ? style.borderFocus : style.border;
+        std::string placeholderCopy(placeholderUtf8);
 
-        QueueOrDraw([=]() {
+        QueueOrDraw([this, x, y, w, h, bgCol, borderCol, focused, disabled,
+                     displayStr = std::move(displayStr), placeholderCopy = std::move(placeholderCopy)]() {
             DrawRoundRect(x, y, w, h, S(style.rounding), bgCol, borderCol);
             int padX = S(10);
             int innerW = std::max(0, w - padX * 2);
@@ -1008,8 +1058,8 @@ public:
             int textW = CalcTextWidth(displayStr, false);
             int scrollTextX = (focused && textW > innerW - S(4)) ? (textW - (innerW - S(4))) : 0;
 
-            if (displayStr.empty() && !placeholderUtf8.empty()) {
-                DrawTextInternal(x + padX, y, innerW, h, placeholderUtf8, style.textDim, false, ALIGN_LEFT);
+            if (displayStr.empty() && !placeholderCopy.empty()) {
+                DrawTextInternal(x + padX, y, innerW, h, placeholderCopy, style.textDim, false, ALIGN_LEFT);
             } else if (!displayStr.empty()) {
                 DrawTextInternal(x + padX - scrollTextX, y, innerW + scrollTextX + S(20), h, displayStr,
                                  disabled ? style.disabledText : style.text, false, ALIGN_LEFT);
@@ -1029,9 +1079,11 @@ public:
         return changed;
     }
 
-    bool InputTextMultiline(const std::string& idStr, std::string& bufferUtf8, int customWidth = -1,
+    bool InputTextMultiline(std::string_view idStr, std::string& bufferUtf8, int customWidth = -1,
                             int customHeight = 180, bool readOnly = false) {
-        int id = HashString("ml_" + idStr);
+        std::string key = "ml_";
+        key.append(idStr);
+        int id = HashString(key);
         int availW = GetAvailWidth();
         int w = (customWidth < 0) ? availW : std::min(S(customWidth), availW);
         int bottomSafe = S(style.windowPadding);
@@ -1089,7 +1141,7 @@ public:
         int scrollBarSpace = S(8);
         int innerW = std::max(S(24), w - pad * 2 - scrollBarSpace);
         int innerLogicalW = (dpiScale > 0.0f) ? static_cast<int>(innerW / dpiScale) : innerW;
-        const auto& lines = WrapTextCached(bufferUtf8, innerLogicalW, false);
+        std::vector<std::string> lines = WrapTextCached(bufferUtf8, innerLogicalW, false);
 
         int lineH = S(22);
         int totalContentH = static_cast<int>(lines.size()) * lineH + pad * 2;
@@ -1104,20 +1156,25 @@ public:
             touchDown && IsTouchInRect(x + w - sbHitW, y, sbHitW, h)) {
             activeDragId = id;
             activeScrollChildId = 0;
-            float ratio = std::clamp(static_cast<float>(touchPos.y - (y + S(6))) / std::max(1.0f, static_cast<float>(h - S(12))), 0.0f, 1.0f);
+            float ratio = std::clamp(
+                static_cast<float>(touchPos.y - (y + S(6))) / std::max(1.0f, static_cast<float>(h - S(12))),
+                0.0f, 1.0f
+            );
             scrollY = ratio * static_cast<float>(maxScroll);
         }
 
         scrollY = std::clamp(scrollY, 0.0f, static_cast<float>(maxScroll));
+        float finalScrollY = scrollY;
 
         Color borderCol = focused ? style.borderFocus : style.border;
         Color bgCol = disabled ? style.disabledBg : style.frameBg;
 
-        QueueOrDraw([=]() {
+        QueueOrDraw([this, x, y, w, h, bgCol, borderCol, pad, innerW, lineH, finalScrollY,
+                     disabled, focused, maxScroll, totalContentH, lines = std::move(lines)]() {
             DrawRoundRect(x, y, w, h, S(style.rounding), bgCol, borderCol);
             PushClip(x + 2, y + 2, std::max(0, w - 4), std::max(0, h - 4));
 
-            int drawY = y + pad - static_cast<int>(std::round(scrollY));
+            int drawY = y + pad - static_cast<int>(std::round(finalScrollY));
             Color txtCol = disabled ? style.disabledText : style.text;
 
             for (size_t i = 0; i < lines.size(); ++i) {
@@ -1144,7 +1201,7 @@ public:
                 int barH = h - S(12);
                 float visibleRatio = std::clamp(static_cast<float>(h) / static_cast<float>(totalContentH), 0.12f, 1.0f);
                 int grabH = std::max(S(20), static_cast<int>(std::round(barH * visibleRatio)));
-                float scrollRatio = scrollY / static_cast<float>(maxScroll);
+                float scrollRatio = finalScrollY / static_cast<float>(maxScroll);
                 int grabY = barY + static_cast<int>(std::round((barH - grabH) * scrollRatio));
                 DrawRoundRect(barX, barY, barW, barH, barW / 2, style.scrollbarBg, style.scrollbarBg);
                 DrawRoundRect(barX, grabY, barW, grabH, barW / 2, style.scrollbarGrab, style.scrollbarGrab);
@@ -1157,9 +1214,11 @@ public:
         return changed;
     }
 
-    bool Checkbox(const std::string& labelUtf8, bool& value) {
-        int id = MakeWidgetId("chk_" + labelUtf8);
-        std::string disp = StripIdSuffix(labelUtf8);
+    bool Checkbox(std::string_view labelUtf8, bool& value) {
+        std::string tag = "chk_";
+        tag.append(labelUtf8);
+        int id = MakeWidgetId(tag);
+        std::string disp(StripIdSuffix(labelUtf8));
         int boxSz = S(22);
         int h = S(30);
         int textW = CalcTextWidth(disp, false);
@@ -1179,7 +1238,7 @@ public:
         Color baseChk = disabled ? style.disabledText : style.checkMark;
         Color chkCol = Color::Lerp(bgCol, baseChk, checkT);
 
-        QueueOrDraw([=]() {
+        QueueOrDraw([this, x, y, h, boxSz, totalW, bgCol, checkT, chkCol, txtCol, disp = std::move(disp)]() {
             int boxY = y + (h - boxSz) / 2;
             DrawRoundRect(x, boxY, boxSz, boxSz, S(5), bgCol, style.border);
             if (checkT > 0.02f) {
@@ -1192,9 +1251,11 @@ public:
         return clicked;
     }
 
-    bool ToggleSwitch(const std::string& labelUtf8, bool& value) {
-        int id = MakeWidgetId("tgl_" + labelUtf8);
-        std::string disp = StripIdSuffix(labelUtf8);
+    bool ToggleSwitch(std::string_view labelUtf8, bool& value) {
+        std::string tag = "tgl_";
+        tag.append(labelUtf8);
+        int id = MakeWidgetId(tag);
+        std::string disp(StripIdSuffix(labelUtf8));
         int swW = S(44);
         int swH = S(24);
         int h = S(30);
@@ -1216,7 +1277,7 @@ public:
         Color knobCol  = disabled ? style.disabledText : Color::Lerp(style.textDim, style.text, switchT);
         Color txtCol   = disabled ? style.disabledText : style.text;
 
-        QueueOrDraw([=]() {
+        QueueOrDraw([this, x, y, h, swW, swH, totalW, disabled, switchT, trackCol, knobCol, txtCol, disp = std::move(disp)]() {
             int swY = y + (h - swH) / 2;
             DrawRoundRect(x, swY, swW, swH, swH / 2, trackCol, disabled ? style.border : trackCol);
 
@@ -1236,10 +1297,12 @@ public:
         return clicked;
     }
 
-    bool Button(const std::string& labelUtf8, int customW = 0, int customH = 0,
+    bool Button(std::string_view labelUtf8, int customW = 0, int customH = 0,
                 Color customBg = Color(0, 0, 0, 0), Color customHover = Color(0, 0, 0, 0)) {
-        int id = MakeWidgetId("btn_" + labelUtf8);
-        std::string disp = StripIdSuffix(labelUtf8);
+        std::string tag = "btn_";
+        tag.append(labelUtf8);
+        int id = MakeWidgetId(tag);
+        std::string disp(StripIdSuffix(labelUtf8));
         int availW = GetAvailWidth();
         int w = (customW > 0) ? std::min(S(customW), availW)
                               : std::min(CalcTextWidth(disp, true) + S(style.framePaddingX * 2), availW);
@@ -1263,7 +1326,7 @@ public:
         Color autoTxt = (luma < 145.0f) ? Color(246, 243, 244, 255) : Color(26, 32, 44, 255);
         Color txtCol  = disabled ? style.disabledText : autoTxt;
 
-        QueueOrDraw([=]() {
+        QueueOrDraw([this, x, y, w, h, disabled, customBg, pressT, bgCol, txtCol, disp = std::move(disp)]() {
             if (!disabled && customBg.a == 0) {
                 Color endCol = Color::Lerp(style.buttonGradEnd, style.buttonHover, pressT);
                 DrawMeshRect(x, y, w, h, S(style.rounding), bgCol, endCol, bgCol);
@@ -1280,7 +1343,7 @@ public:
         return clicked;
     }
 
-    bool ToggleButton(const std::string& labelUtf8, bool active, int customW = 0, int customH = 0) {
+    bool ToggleButton(std::string_view labelUtf8, bool active, int customW = 0, int customH = 0) {
         if (active) {
             return Button(labelUtf8, customW, customH, style.toggleActive, style.toggleHover);
         }
@@ -1306,7 +1369,7 @@ public:
         Color activeCol = Color::Lerp(cNormal, cHover, pressT);
         Color bgCol   = disabled ? style.disabledBg : activeCol;
 
-        QueueOrDraw([=]() {
+        QueueOrDraw([this, x, y, w, h, disabled, bgCol, onDrawIcon = std::move(onDrawIcon)]() {
             DrawRoundRect(x, y, w, h, S(style.rounding), bgCol, disabled ? style.border : bgCol);
             if (onDrawIcon && vg) onDrawIcon(vg, x, y, w, h);
         });
@@ -1350,7 +1413,7 @@ public:
 
         for (int i = 0; i < count; ++i) {
             int id = MakeWidgetId("tab_" + std::to_string(i));
-            std::string disp = StripIdSuffix(labels.at(static_cast<size_t>(i)));
+            std::string disp(StripIdSuffix(labels.at(static_cast<size_t>(i))));
             int tx = x + i * (tabW + spacing);
             int curW = (i == count - 1) ? std::max(tabW, (x + totalW) - tx) : tabW;
             bool isSelected = (currentTab == i);
@@ -1370,7 +1433,7 @@ public:
             Color selectedTxt = (currentTheme == Theme::LightClean) ? Color(255, 255, 255, 255) : style.text;
             Color txtCol = disabled ? style.disabledText : (isSelected ? selectedTxt : Color::Lerp(style.textDim, style.text, pressT));
 
-            QueueOrDraw([=]() {
+            QueueOrDraw([this, tx, y, curW, h, disabled, isSelected, bgCol, txtCol, disp = std::move(disp)]() {
                 if (!disabled && isSelected) {
                     DrawMeshRect(tx, y, curW, h, S(style.rounding), bgCol, style.buttonGradEnd, style.borderFocus);
                 } else {
@@ -1404,7 +1467,7 @@ public:
 
         for (int i = 0; i < count; ++i) {
             int id = MakeWidgetId("seg_" + std::to_string(i));
-            std::string disp = StripIdSuffix(options.at(static_cast<size_t>(i)));
+            std::string disp(StripIdSuffix(options.at(static_cast<size_t>(i))));
             int sx = x + i * segW;
             int curW = (i == count - 1) ? std::max(segW, (x + totalW) - sx) : segW;
             bool isSelected = (currentIndex == i);
@@ -1424,7 +1487,7 @@ public:
             Color selectedTxt = (currentTheme == Theme::LightClean) ? Color(255, 255, 255, 255) : style.text;
             Color txtCol = disabled ? style.disabledText : (isSelected ? selectedTxt : Color::Lerp(style.textDim, style.text, pressT));
 
-            QueueOrDraw([=]() {
+            QueueOrDraw([this, sx, y, curW, h, disabled, isSelected, activeT, pressT, segCol, txtCol, disp = std::move(disp)]() {
                 if (activeT > 0.02f || pressT > 0.02f) {
                     int pad = S(3);
                     int rx = sx + pad, ry = y + pad;
@@ -1447,10 +1510,12 @@ public:
         return changed;
     }
 
-    bool SelectableRow(const std::string& titleUtf8, const std::string& subtitleUtf8 = "", bool selected = false, int customHeight = 46) {
-        int id = MakeWidgetId("row_" + titleUtf8);
-        std::string dispTitle = StripIdSuffix(titleUtf8);
-        std::string dispSub = StripIdSuffix(subtitleUtf8);
+    bool SelectableRow(std::string_view titleUtf8, std::string_view subtitleUtf8 = "", bool selected = false, int customHeight = 46) {
+        std::string tag = "row_";
+        tag.append(titleUtf8);
+        int id = MakeWidgetId(tag);
+        std::string dispTitle(StripIdSuffix(titleUtf8));
+        std::string dispSub(StripIdSuffix(subtitleUtf8));
         int w = GetAvailWidth();
         int h = S(customHeight);
         int x = cursorX, y = cursorY;
@@ -1467,7 +1532,7 @@ public:
         Color bgCol   = disabled ? style.disabledBg : Color::Lerp(baseCol, selCol, selT * 0.45f);
         Color bdrCol  = selected ? style.borderFocus : style.border;
 
-        QueueOrDraw([=]() {
+        QueueOrDraw([this, x, y, w, h, bgCol, bdrCol, disabled, dispTitle = std::move(dispTitle), dispSub = std::move(dispSub)]() {
             DrawRoundRect(x, y, w, h, S(style.rounding), bgCol, bdrCol);
             int padX = S(12);
             int subW = dispSub.empty() ? 0 : (CalcTextWidth(dispSub, false) + S(12));
@@ -1482,8 +1547,10 @@ public:
         return clicked;
     }
 
-    bool Combo(const std::string& idStr, int& currentIndex, const std::vector<std::string>& items, int customWidth = -1) {
-        int id = HashString("cmb_" + idStr);
+    bool Combo(std::string_view idStr, int& currentIndex, const std::vector<std::string>& items, int customWidth = -1) {
+        std::string key = "cmb_";
+        key.append(idStr);
+        int id = HashString(key);
         int availW = GetAvailWidth();
         int w = (customWidth < 0) ? availW : std::min(S(customWidth), availW);
         int h = S(style.touchHeight);
@@ -1509,9 +1576,10 @@ public:
         Color borderCol = isOpen ? style.borderFocus : style.border;
 
         std::string preview = (!items.empty() && currentIndex >= 0 && currentIndex < static_cast<int>(items.size()))
-                              ? StripIdSuffix(items.at(static_cast<size_t>(currentIndex))) : "Select...";
+                              ? std::string(StripIdSuffix(items.at(static_cast<size_t>(currentIndex))))
+                              : "Select...";
 
-        QueueOrDraw([=]() {
+        QueueOrDraw([this, x, y, w, h, bgCol, borderCol, isOpen, disabled, preview = std::move(preview)]() {
             DrawRoundRect(x, y, w, h, S(style.rounding), bgCol, borderCol);
             int arrowW = S(28);
             int textW = std::max(0, w - arrowW - S(10));
@@ -1556,17 +1624,20 @@ public:
                 openComboId = 0;
             }
 
-            comboOverlayDraws.push_back([=]() {
+            std::vector<std::string> itemsCopy = items;
+            int selectedIdx = currentIndex;
+            comboOverlayDraws.push_back([this, x, dropY, w, dropH, itemH, touchedOption, selectedIdx, itemsCopy = std::move(itemsCopy)]() {
                 DrawRoundRect(x + S(2), dropY + S(4), w, dropH, S(style.rounding), Color(10, 10, 14, 210), Color(10, 10, 14, 210));
                 DrawRoundRect(x, dropY, w, dropH, S(style.rounding), style.popupBg, style.borderFocus);
-                for (int i = 0; i < static_cast<int>(items.size()); ++i) {
+                for (int i = 0; i < static_cast<int>(itemsCopy.size()); ++i) {
                     int optY = dropY + S(4) + i * itemH;
                     if (i == touchedOption && touchDown) {
                         DrawRoundRect(x + S(4), optY, w - S(8), itemH, S(6), style.buttonHover, style.buttonHover);
-                    } else if (i == currentIndex) {
+                    } else if (i == selectedIdx) {
                         DrawRoundRect(x + S(4), optY, w - S(8), itemH, S(6), style.frameHover, style.frameHover);
                     }
-                    DrawTextInternal(x + S(12), optY, std::max(0, w - S(24)), itemH, StripIdSuffix(items.at(static_cast<size_t>(i))), style.text, i == currentIndex, ALIGN_LEFT);
+                    std::string optLabel(StripIdSuffix(itemsCopy.at(static_cast<size_t>(i))));
+                    DrawTextInternal(x + S(12), optY, std::max(0, w - S(24)), itemH, optLabel, style.text, i == selectedIdx, ALIGN_LEFT);
                 }
             });
         }
@@ -1576,7 +1647,7 @@ public:
     }
 
     bool SliderFloat(float& value, float minVal, float maxVal, int customWidth = -1, int customHeight = 26,
-                     const std::string& overlayUtf8 = "", bool* outIsDragging = nullptr) {
+                     std::string_view overlayUtf8 = "", bool* outIsDragging = nullptr) {
         int id = MakeWidgetId("sldf");
         int availW = GetAvailWidth();
         int w = (customWidth < 0) ? availW : std::min(S(customWidth), availW);
@@ -1612,8 +1683,9 @@ public:
 
         Color trackCol = disabled ? style.disabledBg : Color::Lerp(style.frameBg, style.frameHover, dragT);
         Color fillCol  = disabled ? style.disabledText : style.sliderGrab;
+        std::string overlayCopy(overlayUtf8);
 
-        QueueOrDraw([=]() {
+        QueueOrDraw([this, x, y, w, h, norm, trackCol, fillCol, overlayCopy = std::move(overlayCopy)]() {
             int trackH = std::max(S(8), h / 3);
             int trackY = y + (h - trackH) / 2;
             DrawRoundRect(x, trackY, w, trackH, trackH / 2, trackCol, style.border);
@@ -1628,8 +1700,8 @@ public:
             int grabY = y + (h - grabSz) / 2;
             DrawRoundRect(grabX, grabY, grabSz, grabSz, grabSz / 2, style.text, fillCol);
 
-            if (!overlayUtf8.empty()) {
-                DrawTextInternal(x, y, w, h, overlayUtf8, style.text, true, ALIGN_CENTER);
+            if (!overlayCopy.empty()) {
+                DrawTextInternal(x, y, w, h, overlayCopy, style.text, true, ALIGN_CENTER);
             }
         });
 
@@ -1638,9 +1710,10 @@ public:
     }
 
     bool SliderInt(int& value, int minVal, int maxVal, int customWidth = -1, int customHeight = 26,
-                   const std::string& suffixUtf8 = "") {
+                   std::string_view suffixUtf8 = "") {
         float fVal = static_cast<float>(value);
-        std::string overlay = std::to_string(value) + suffixUtf8;
+        std::string overlay = std::to_string(value);
+        overlay.append(suffixUtf8);
         bool changed = SliderFloat(fVal, static_cast<float>(minVal), static_cast<float>(maxVal),
                                    customWidth, customHeight, overlay, nullptr);
         int rounded = static_cast<int>(std::round(fVal));
@@ -1652,22 +1725,23 @@ public:
     }
 
     Context& ProgressBar(float fraction, int customWidth = -1, int customHeight = 18,
-                         Color fillCol = Color(0, 0, 0, 0), const std::string& overlayUtf8 = "") {
+                         Color fillCol = Color(0, 0, 0, 0), std::string_view overlayUtf8 = "") {
         fraction = std::clamp(fraction, 0.0f, 1.0f);
         int availW = GetAvailWidth();
         int w = (customWidth < 0) ? availW : std::min(S(customWidth), availW);
         int h = S(customHeight);
         int x = cursorX, y = cursorY;
         Color barCol = (fillCol.a > 0) ? fillCol : style.button;
+        std::string overlayCopy(overlayUtf8);
 
-        QueueOrDraw([=]() {
+        QueueOrDraw([this, x, y, w, h, fraction, barCol, overlayCopy = std::move(overlayCopy)]() {
             DrawRoundRect(x, y, w, h, S(4), style.frameBg, style.border);
             int fillW = static_cast<int>(std::round((w - 2) * fraction));
             if (fillW > 0) {
                 DrawRoundRect(x + 1, y + 1, fillW, h - 2, S(4), barCol, barCol);
             }
-            if (!overlayUtf8.empty()) {
-                DrawTextInternal(x, y, w, h, overlayUtf8, style.text, true, ALIGN_CENTER);
+            if (!overlayCopy.empty()) {
+                DrawTextInternal(x, y, w, h, overlayCopy, style.text, true, ALIGN_CENTER);
             }
         });
 
@@ -1702,9 +1776,9 @@ public:
         return *this;
     }
 
-    void Toast(const std::string& textUtf8, Color accentColor = Color(0, 0, 0, 0), uint64_t durationMs = 2500) {
+    void Toast(std::string_view textUtf8, Color accentColor = Color(0, 0, 0, 0), uint64_t durationMs = 2500) {
         if (textUtf8.empty()) return;
-        toastText = textUtf8;
+        toastText = std::string(textUtf8);
         toastColor = (accentColor.a > 0) ? accentColor : style.accent;
         toastStartTime = NowMs();
         toastDurationMs = durationMs;
@@ -1712,22 +1786,22 @@ public:
         RequestRedraw(true);
     }
 
-    bool IsLastItemTouched() const {
+    [[nodiscard]] bool IsLastItemTouched() const noexcept {
         return !modalBlocking && openComboId == 0 &&
                IsTouchInRect(lastItemLeft, lastItemTop, lastItemRight - lastItemLeft, lastItemBottom - lastItemTop);
     }
 
-    float GetLastItemTouchRatioX() const {
+    [[nodiscard]] float GetLastItemTouchRatioX() const noexcept {
         int w = lastItemRight - lastItemLeft;
         if (w <= 0) return 0.0f;
         return std::clamp(static_cast<float>(touchPos.x - lastItemLeft) / static_cast<float>(w), 0.0f, 1.0f);
     }
 
-    Context& SetTooltip(const std::string& textUtf8) {
+    Context& SetTooltip(std::string_view textUtf8) {
         if (textUtf8.empty() || !touchDown || touchIsDraggingScroll || !IsLastItemTouched()) return *this;
         uint64_t heldMs = NowMs() - touchDownTimeMs;
         if (heldMs >= 450) {
-            pendingTooltipText = textUtf8;
+            pendingTooltipText = std::string(textUtf8);
             pendingTooltipPos = { touchPos.x - S(40), touchPos.y - S(44) };
         } else {
             hasActiveAnimations = true;
@@ -1735,14 +1809,14 @@ public:
         return *this;
     }
 
-    Context& Tooltip(const std::string& textUtf8) {
+    Context& Tooltip(std::string_view textUtf8) {
         return SetTooltip(textUtf8);
     }
 
     // --- POPUP MODAL ---
 
-    void OpenPopup(const std::string& id) {
-        activePopupId = id;
+    void OpenPopup(std::string_view id) {
+        activePopupId = std::string(id);
         openComboId = 0;
         focusedInputId = 0;
         if (onShowKeyboard) onShowKeyboard(false);
@@ -1756,7 +1830,7 @@ public:
         RequestRedraw(true);
     }
 
-    bool BeginPopupModal(const std::string& id, int customW = 340, int customH = 160) {
+    bool BeginPopupModal(std::string_view id, int customW = 340, int customH = 160) {
         if (activePopupId != id) return false;
 
         savedModalState = { regionLeft, regionRight, cursorX, cursorY, modalBlocking };
@@ -1810,12 +1884,12 @@ private:
         std::string text;
         int maxLogicalW;
         bool bold;
-        bool operator==(const WrapCacheKey& o) const {
+        bool operator==(const WrapCacheKey& o) const noexcept {
             return maxLogicalW == o.maxLogicalW && bold == o.bold && text == o.text;
         }
     };
     struct WrapCacheKeyHash {
-        size_t operator()(const WrapCacheKey& k) const {
+        size_t operator()(const WrapCacheKey& k) const noexcept {
             size_t h = std::hash<std::string>{}(k.text);
             h ^= (static_cast<size_t>(k.maxLogicalW) << 8) ^ static_cast<size_t>(k.bold);
             return h;
@@ -1844,6 +1918,8 @@ private:
     uint64_t lastFrameTimeMs = 0;
     uint64_t lastRedrawRequestMs = 0;
     uint64_t lastBackdropTickMs = 0;
+    uint64_t backdropStartMs = 0;
+    float cachedBackdropT = 0.0f;
     float deltaTime = 0.016f;
 
     int cursorX = 0, cursorY = 0;
@@ -1880,7 +1956,6 @@ private:
     std::vector<ChildState> childStack;
     std::unordered_map<int, float> childScrollMap;
     std::unordered_map<int, float> childMaxScrollMap;
-
     std::vector<RectI> clipStack;
 
     int focusedInputId = 0;
@@ -1913,15 +1988,15 @@ private:
     uint64_t toastStartTime = 0;
     uint64_t toastDurationMs = 2500;
 
-    static uint64_t NowMs() {
+    [[nodiscard]] static uint64_t NowMs() noexcept {
         using namespace std::chrono;
-        return duration_cast<milliseconds>(steady_clock::now().time_since_epoch()).count();
+        return static_cast<uint64_t>(duration_cast<milliseconds>(steady_clock::now().time_since_epoch()).count());
     }
 
-    int S(int v) const { return static_cast<int>(std::round(v * dpiScale)); }
-    bool IsDisabled() const { return !disabledStack.empty() && disabledStack.back(); }
+    [[nodiscard]] int S(int v) const noexcept { return static_cast<int>(std::round(v * dpiScale)); }
+    [[nodiscard]] bool IsDisabled() const noexcept { return !disabledStack.empty() && disabledStack.back(); }
 
-    Color EnsureContrast(Color col) const {
+    [[nodiscard]] Color EnsureContrast(Color col) const noexcept {
         if (currentTheme != Theme::LightClean) return col;
         float luma = 0.299f * col.r + 0.587f * col.g + 0.114f * col.b;
         if (luma > 135.0f) {
@@ -1930,14 +2005,14 @@ private:
         return col;
     }
 
-    static std::string StripIdSuffix(const std::string& label) {
+    [[nodiscard]] static constexpr std::string_view StripIdSuffix(std::string_view label) noexcept {
         size_t pos = label.find("##");
-        return (pos == std::string::npos) ? label : label.substr(0, pos);
+        return (pos == std::string_view::npos) ? label : label.substr(0, pos);
     }
 
-    const std::vector<std::string>& WrapTextCached(const std::string& disp, int availLogicalW, bool bold) {
+    const std::vector<std::string>& WrapTextCached(std::string_view disp, int availLogicalW, bool bold) {
         availLogicalW = std::max(24, availLogicalW);
-        WrapCacheKey key{ disp, availLogicalW, bold };
+        WrapCacheKey key{ std::string(disp), availLogicalW, bold };
         auto it = wrapTextCache.find(key);
         if (it != wrapTextCache.end()) return it->second;
         if (wrapTextCache.size() > 256) wrapTextCache.clear();
@@ -1951,8 +2026,8 @@ private:
         size_t pos = 0;
         while (pos <= disp.size()) {
             size_t nextNl = disp.find('\n', pos);
-            std::string paragraph = (nextNl == std::string::npos) ? disp.substr(pos) : disp.substr(pos, nextNl - pos);
-            if (!paragraph.empty() && paragraph.back() == '\r') paragraph.pop_back();
+            std::string_view paragraph = (nextNl == std::string_view::npos) ? disp.substr(pos) : disp.substr(pos, nextNl - pos);
+            if (!paragraph.empty() && paragraph.back() == '\r') paragraph.remove_suffix(1);
 
             if (paragraph.empty()) {
                 outLines.emplace_back("");
@@ -1961,18 +2036,19 @@ private:
                 size_t wStart = 0;
                 while (wStart < paragraph.size()) {
                     size_t wEnd = paragraph.find_first_of(" /\\", wStart);
-                    std::string token = (wEnd == std::string::npos)
+                    std::string_view token = (wEnd == std::string_view::npos)
                         ? paragraph.substr(wStart)
                         : paragraph.substr(wStart, wEnd - wStart + 1);
 
-                    std::string candidate = currentLine + token;
+                    std::string candidate = currentLine;
+                    candidate.append(token);
                     if (!currentLine.empty() && GetTextWidth(candidate, bold) > availLogicalW) {
                         while (!currentLine.empty() && currentLine.back() == ' ') currentLine.pop_back();
-                        outLines.push_back(currentLine);
-                        currentLine = token;
+                        outLines.push_back(std::move(currentLine));
+                        currentLine = std::string(token);
                         while (!currentLine.empty() && currentLine.front() == ' ') currentLine.erase(0, 1);
                     } else {
-                        currentLine = candidate;
+                        currentLine = std::move(candidate);
                     }
 
                     while (GetTextWidth(currentLine, bold) > availLogicalW && currentLine.size() > 1) {
@@ -1980,7 +2056,7 @@ private:
                         while (cut > 1 && (static_cast<unsigned char>(currentLine.at(cut)) & 0xC0) == 0x80) {
                             --cut;
                         }
-                        while (cut > 1 && GetTextWidth(currentLine.substr(0, cut), bold) > availLogicalW) {
+                        while (cut > 1 && GetTextWidth(std::string_view(currentLine).substr(0, cut), bold) > availLogicalW) {
                             --cut;
                             while (cut > 1 && (static_cast<unsigned char>(currentLine.at(cut)) & 0xC0) == 0x80) {
                                 --cut;
@@ -1991,23 +2067,23 @@ private:
                         currentLine.erase(0, cut);
                     }
 
-                    if (wEnd == std::string::npos) break;
+                    if (wEnd == std::string_view::npos) break;
                     wStart = wEnd + 1;
                 }
                 if (!currentLine.empty()) {
                     while (!currentLine.empty() && currentLine.back() == ' ') currentLine.pop_back();
-                    outLines.push_back(currentLine);
+                    outLines.push_back(std::move(currentLine));
                 }
             }
 
-            if (nextNl == std::string::npos) break;
+            if (nextNl == std::string_view::npos) break;
             pos = nextNl + 1;
         }
 
         return wrapTextCache.emplace(std::move(key), std::move(outLines)).first->second;
     }
 
-    int HashString(const std::string& str) const {
+    [[nodiscard]] int HashString(std::string_view str) const noexcept {
         uint32_t h = idStack.empty() ? 2166136261u : idStack.back();
         for (unsigned char c : str) {
             h ^= c;
@@ -2017,15 +2093,18 @@ private:
         return (res == 0) ? 1 : res;
     }
 
-    int MakeWidgetId(const std::string& tag) {
+    int MakeWidgetId(std::string_view tag) {
         int idx = ++widgetCounter;
         if (!idStack.empty()) {
-            return HashString(tag + "_" + std::to_string(idx));
+            std::string combined(tag);
+            combined.append("_");
+            combined.append(std::to_string(idx));
+            return HashString(combined);
         }
         return idx;
     }
 
-    static size_t CountUtf8Chars(const std::string& s) {
+    [[nodiscard]] static constexpr size_t CountUtf8Chars(std::string_view s) noexcept {
         size_t count = 0;
         for (unsigned char c : s) {
             if ((c & 0xC0) != 0x80) count++;
@@ -2033,7 +2112,7 @@ private:
         return count;
     }
 
-    static void PopLastUtf8Char(std::string& s) {
+    static void PopLastUtf8Char(std::string& s) noexcept {
         while (!s.empty()) {
             unsigned char c = static_cast<unsigned char>(s.back());
             s.pop_back();
@@ -2059,11 +2138,11 @@ private:
         return current;
     }
 
-    bool IsTouchInRect(int x, int y, int w, int h) const {
+    [[nodiscard]] bool IsTouchInRect(int x, int y, int w, int h) const noexcept {
         return (touchPos.x >= x && touchPos.x <= x + w && touchPos.y >= y && touchPos.y <= y + h);
     }
 
-    bool IsInsideActiveClip(int x, int y, int w, int h) const {
+    [[nodiscard]] bool IsInsideActiveClip(int x, int y, int w, int h) const noexcept {
         if (clipStack.empty()) return true;
         const RectI& c = clipStack.back();
         return (x + w > c.left && x < c.right && y + h > c.top && y < c.bottom);
@@ -2077,7 +2156,7 @@ private:
         return IsTouchInRect(x, y, w, h);
     }
 
-    void AdvanceCursor(int itemW, int itemH) {
+    void AdvanceCursor(int itemW, int itemH) noexcept {
         lastItemLeft = cursorX;
         lastItemTop = cursorY;
         lastItemRight = cursorX + itemW;
@@ -2087,7 +2166,7 @@ private:
         if (colCount > 1) colMaxY = std::max(colMaxY, cursorY);
     }
 
-    void UpdateColumnBounds() {
+    void UpdateColumnBounds() noexcept {
         int totalW = savedRegionRight - savedRegionLeft;
         int colW = totalW / colCount;
         regionLeft = savedRegionLeft + colIndex * colW;
@@ -2192,7 +2271,7 @@ private:
         pendingEnterPressed = false;
     }
 
-    void DrawToastInternal(const std::string& textUtf8, Color accent, float alpha) {
+    void DrawToastInternal(std::string_view textUtf8, Color accent, float alpha) {
         int padX = S(16);
         int textW = CalcTextWidth(textUtf8, true);
         int boxW = std::min(clientW - S(28), textW + padX * 2);
@@ -2208,7 +2287,7 @@ private:
         DrawTextInternal(bx + padX, by, std::max(0, boxW - padX * 2), boxH, textUtf8, txt, true, ALIGN_CENTER);
     }
 
-    void DrawTooltipInternal(int x, int y, const std::string& textUtf8) {
+    void DrawTooltipInternal(int x, int y, std::string_view textUtf8) {
         int padX = S(10);
         int textW = CalcTextWidth(textUtf8, false);
         int boxW = textW + padX * 2;
@@ -2224,26 +2303,25 @@ private:
         DrawTextInternal(x + padX, y, textW, boxH, textUtf8, tipTextCol, false, ALIGN_LEFT);
     }
 
-    int CalcTextWidth(const std::string& textUtf8, bool bold) {
+    int CalcTextWidth(std::string_view textUtf8, bool bold) {
         if (!vg || textUtf8.empty()) return 0;
         auto& cache = bold ? textWidthCacheBold : textWidthCacheRegular;
-        auto it = cache.find(textUtf8);
+        std::string key(textUtf8);
+        auto it = cache.find(key);
         if (it != cache.end()) return it->second;
         if (cache.size() > 512) cache.clear();
 
         nvgFontFaceId(vg, bold ? fontBoldId : fontRegularId);
         nvgFontSize(vg, 15.0f * dpiScale);
-        float adv = nvgTextBounds(vg, 0.0f, 0.0f, textUtf8.c_str(), nullptr, nullptr);
+        float adv = nvgTextBounds(vg, 0.0f, 0.0f, textUtf8.data(), textUtf8.data() + textUtf8.size(), nullptr);
         int w = static_cast<int>(std::ceil(adv));
-        cache.insert_or_assign(textUtf8, w);
+        cache.insert_or_assign(std::move(key), w);
         return w;
     }
 
     void DrawGlassBackdrop(int w, int h) {
         if (!vg || w <= 0 || h <= 0) return;
 
-        static uint64_t backdropStartMs = 0;
-        static float cachedBackdropT = 0.0f;
         uint64_t now = NowMs();
 
         if (backdropStartMs == 0) {
@@ -2253,7 +2331,7 @@ private:
             lastBackdropTickMs = now;
         }
 
-        uint64_t backdropIntervalMs = (style.backdropFps > 0) ? (1000ULL / style.backdropFps) : 66ULL;
+        uint64_t backdropIntervalMs = (style.backdropFps > 0) ? (1000ULL / static_cast<uint64_t>(style.backdropFps)) : 66ULL;
         if (now - lastBackdropTickMs >= backdropIntervalMs) {
             lastBackdropTickMs = now;
             cachedBackdropT = ((now - backdropStartMs) * 0.0014f) + backdropSeed;
@@ -2433,7 +2511,7 @@ private:
         nvgStroke(vg);
     }
 
-    void DrawTextInternal(int x, int y, int w, int h, const std::string& textUtf8, Color col, bool bold, int align) {
+    void DrawTextInternal(int x, int y, int w, int h, std::string_view textUtf8, Color col, bool bold, int align) {
         if (!vg || textUtf8.empty() || w <= 0) return;
         nvgSave(vg);
         nvgIntersectScissor(vg, static_cast<float>(x), static_cast<float>(y), static_cast<float>(w), static_cast<float>(h));
@@ -2456,16 +2534,27 @@ private:
 
         nvgTextAlign(vg, nvgAlign);
 
-        if (nvgTextBounds(vg, 0.0f, 0.0f, textUtf8.c_str(), nullptr, nullptr) > static_cast<float>(w)) {
-            std::string trimmed = textUtf8;
-            while (!trimmed.empty() &&
-                   nvgTextBounds(vg, 0.0f, 0.0f, (trimmed + "...").c_str(), nullptr, nullptr) > static_cast<float>(w)) {
+        const char* beginPtr = textUtf8.data();
+        const char* endPtr = textUtf8.data() + textUtf8.size();
+
+        if (nvgTextBounds(vg, 0.0f, 0.0f, beginPtr, endPtr, nullptr) > static_cast<float>(w)) {
+            std::string trimmed(textUtf8);
+            std::string candidate;
+            while (!trimmed.empty()) {
+                candidate = trimmed;
+                candidate.append("...");
+                if (nvgTextBounds(vg, 0.0f, 0.0f, candidate.data(), candidate.data() + candidate.size(), nullptr) <= static_cast<float>(w)) {
+                    break;
+                }
                 PopLastUtf8Char(trimmed);
             }
-            std::string ell = trimmed.empty() ? "." : (trimmed + "...");
-            nvgText(vg, drawX, y + h * 0.5f, ell.c_str(), nullptr);
+            if (trimmed.empty()) {
+                nvgText(vg, drawX, y + h * 0.5f, ".", nullptr);
+            } else {
+                nvgText(vg, drawX, y + h * 0.5f, candidate.data(), candidate.data() + candidate.size());
+            }
         } else {
-            nvgText(vg, drawX, y + h * 0.5f, textUtf8.c_str(), nullptr);
+            nvgText(vg, drawX, y + h * 0.5f, beginPtr, endPtr);
         }
 
         nvgRestore(vg);
