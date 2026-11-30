@@ -721,7 +721,7 @@ public:
         int x = cursorX, y = cursorY;
 
         bool touchedInside = !modalBlocking && (openComboId == 0) && IsTouchInRect(x, y, w, h);
-        if (touchedInside && touchDown && activeDragId == 0) {
+        if (touchedInside && touchClicked && activeDragId == 0) {
             activeScrollChildId = id;
         }
 
@@ -1039,10 +1039,15 @@ public:
         int x = cursorX, y = cursorY;
         bool disabled = IsDisabled();
 
-        bool touched = RegisterInteractive(x, y, w, h, disabled);
-        if (touched && touchDown && activeDragId == 0) {
-            activeScrollChildId = id;
+        bool insideBox = !disabled && !modalBlocking && (openComboId == 0) &&
+                         IsInsideActiveClip(x, y, w, h) && IsTouchInRect(x, y, w, h);
+        if (insideBox) {
+            interactiveRects.push_back({ x, y, x + w, y + h });
+            if (touchClicked && activeDragId == 0) {
+                activeScrollChildId = id;
+            }
         }
+        bool touched = insideBox;
 
         if (touchReleased && !touchIsDraggingScroll && !disabled && !readOnly && !modalBlocking && openComboId == 0) {
             if (touched) {
@@ -1830,6 +1835,7 @@ private:
     float deltaTime = 0.016f;
 
     int cursorX = 0, cursorY = 0;
+    int topStart = 0;
     int regionLeft = 0, regionRight = 0;
     int lastItemTop = 0, lastItemBottom = 0, lastItemLeft = 0, lastItemRight = 0;
     bool alignTextToFrame = false;
@@ -2103,7 +2109,7 @@ private:
         hasBackdropAnimation = false;
 
         int pad = S(style.windowPadding);
-        int topStart = (safeAreaTop > 0) ? (safeAreaTop + S(2)) : pad;
+        topStart = (safeAreaTop > 0) ? (safeAreaTop + S(2)) : pad;
         if (!style.enableWindowScroll || lastMaxWinScroll <= 0.0f) {
             windowScrollY = 0.0f;
         } else {
@@ -2114,6 +2120,8 @@ private:
         regionRight = clientW - pad;
         cursorX = regionLeft;
         cursorY = topStart - static_cast<int>(std::round(windowScrollY));
+        int bottomSafe = std::max(S(style.windowPadding), safeAreaBottom);
+        PushClip(0, topStart, clientW, std::max(0, clientH - topStart - bottomSafe));
         colCount = 1;
         disabledStack.clear();
 
@@ -2127,10 +2135,11 @@ private:
         while (!clipStack.empty()) PopClip();
 
         int bottomSafe = std::max(S(style.windowPadding), safeAreaBottom);
-        int contentBottom = cursorY + static_cast<int>(std::round(windowScrollY)) + bottomSafe;
+        int trailingSpace = (cursorY > topStart) ? S(style.itemSpacingY) : 0;
+        int contentBottom = cursorY - trailingSpace + static_cast<int>(std::round(windowScrollY)) + bottomSafe;
         int maxWinScroll = std::max(0, contentBottom - clientH);
         lastMaxWinScroll = static_cast<float>(maxWinScroll);
-        windowScrollY = std::clamp(windowScrollY, 0.0f, static_cast<float>(maxWinScroll));
+        windowScrollY = std::clamp(windowScrollY, 0.0f, lastMaxWinScroll);
 
         if (focusedInputId != 0 && !inputRenderedThisFrame) {
             focusedInputId = 0;
