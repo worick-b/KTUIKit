@@ -3,11 +3,13 @@ package com.shawarmaui.demo
 import android.app.Activity
 import android.content.Context
 import android.opengl.GLSurfaceView
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.view.KeyEvent
 import android.view.MotionEvent
+import android.view.WindowInsets
 import android.view.inputmethod.BaseInputConnection
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
@@ -17,7 +19,9 @@ import javax.microedition.khronos.opengles.GL10
 
 class MainActivity : Activity() {
     companion object {
-        init { System.loadLibrary("shawarmaui_demo") }
+        init {
+            System.loadLibrary("shawarmaui_demo")
+        }
     }
 
     private external fun nativeInit(density: Float)
@@ -28,8 +32,9 @@ class MainActivity : Activity() {
     private external fun nativeKeySpecial(code: Int)
 
     private lateinit var glView: ShawarmaGLView
-    private var topInset = 0
-    private var bottomInset = 0
+
+    @Volatile private var topInset = 0
+    @Volatile private var bottomInset = 0
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -37,35 +42,47 @@ class MainActivity : Activity() {
         glView = ShawarmaGLView(this)
         setContentView(glView)
 
-        window.decorView.setOnApplyWindowInsetsListener { v, insets ->
-            topInset = insets.systemWindowInsetTop
-            bottomInset = insets.systemWindowInsetBottom
-            if (glView.width > 0 && glView.height > 0) {
-                glView.queueEvent { nativeResize(glView.width, glView.height, topInset, bottomInset) }
+        window.decorView.setOnApplyWindowInsetsListener { view, insets ->
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                val sysBars = insets.getInsets(WindowInsets.Type.systemBars())
+                topInset = sysBars.top
+                bottomInset = sysBars.bottom
+            } else {
+                @Suppress("DEPRECATION")
+                topInset = insets.systemWindowInsetTop
+                @Suppress("DEPRECATION")
+                bottomInset = insets.systemWindowInsetBottom
             }
-            v.onApplyWindowInsets(insets)
+            if (glView.width > 0 && glView.height > 0) {
+                val w = glView.width
+                val h = glView.height
+                val top = topInset
+                val bottom = bottomInset
+                glView.queueEvent { nativeResize(w, h, top, bottom) }
+            }
+            view.onApplyWindowInsets(insets)
         }
     }
 
     override fun onPause() {
-        super.onPause()
-        glView.mainHandler.removeCallbacks(glView.renderRunnable) // <-- AQUI
+        glView.stopRenderLoop()
         glView.onPause()
+        super.onPause()
     }
 
     override fun onResume() {
         super.onResume()
         glView.onResume()
+        glView.requestRender()
     }
 
     fun requestRenderFromNative() {
-        glView.mainHandler.removeCallbacks(glView.renderRunnable)
-        glView.requestRender()
+        glView.scheduleImmediateRender()
     }
 
     fun setKeyboardVisible(show: Boolean) {
         runOnUiThread {
-            val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+            val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager ?: return@runOnUiThread
             if (show) {
                 glView.requestFocus()
                 imm.showSoftInput(glView, InputMethodManager.SHOW_IMPLICIT)
@@ -76,6 +93,9 @@ class MainActivity : Activity() {
     }
 
     inner class ShawarmaGLView(ctx: Context) : GLSurfaceView(ctx), GLSurfaceView.Renderer {
+        private val mainHandler = Handler(Looper.getMainLooper())
+        private val renderRunnable = Runnable { requestRender() }
+
         init {
             setEGLContextClientVersion(3)
             setEGLConfigChooser(8, 8, 8, 8, 16, 8)
@@ -83,6 +103,15 @@ class MainActivity : Activity() {
             renderMode = RENDERMODE_WHEN_DIRTY
             isFocusable = true
             isFocusableInTouchMode = true
+        }
+
+        fun scheduleImmediateRender() {
+            mainHandler.removeCallbacks(renderRunnable)
+            requestRender()
+        }
+
+        fun stopRenderLoop() {
+            mainHandler.removeCallbacks(renderRunnable)
         }
 
         override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
@@ -93,9 +122,6 @@ class MainActivity : Activity() {
         override fun onSurfaceChanged(gl: GL10?, width: Int, height: Int) {
             nativeResize(width, height, topInset, bottomInset)
         }
-
-        val mainHandler = Handler(Looper.getMainLooper())
-        val renderRunnable = Runnable { requestRender() }
 
         override fun onDrawFrame(gl: GL10?) {
             mainHandler.removeCallbacks(renderRunnable)
