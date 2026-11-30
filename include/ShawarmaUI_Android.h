@@ -716,7 +716,7 @@ public:
     void BeginChild(const std::string& idStr, int customW = -1, int customH = 220, bool border = true) {
         int id = HashString("child_" + idStr);
         int w = (customW < 0) ? GetAvailWidth() : S(customW);
-        int bottomSafe = std::max(S(style.windowPadding), safeAreaBottom);
+        int bottomSafe = S(style.windowPadding);
         int h = (customH <= 0) ? std::max(S(80), clientH - cursorY - bottomSafe) : S(customH);
         int x = cursorX, y = cursorY;
 
@@ -1034,7 +1034,7 @@ public:
         int id = HashString("ml_" + idStr);
         int availW = GetAvailWidth();
         int w = (customWidth < 0) ? availW : std::min(S(customWidth), availW);
-        int bottomSafe = std::max(S(style.windowPadding), safeAreaBottom);
+        int bottomSafe = S(style.windowPadding);
         int h = (customHeight <= 0) ? std::max(S(100), clientH - cursorY - bottomSafe) : S(customHeight);
         int x = cursorX, y = cursorY;
         bool disabled = IsDisabled();
@@ -2121,7 +2121,7 @@ private:
         hasBackdropAnimation = false;
 
         int pad = S(style.windowPadding);
-        topStart = (safeAreaTop > 0) ? safeAreaTop : pad;
+        topStart = (safeAreaTop > 0) ? (safeAreaTop + S(6)) : pad;
         if (!style.enableWindowScroll || lastMaxWinScroll <= 0.0f) {
             windowScrollY = 0.0f;
         } else {
@@ -2144,7 +2144,7 @@ private:
         while (!panelStack.empty()) EndPanel();
         while (!clipStack.empty()) PopClip();
 
-        int bottomSafe = (safeAreaBottom > 0) ? safeAreaBottom : S(style.windowPadding);
+        int bottomSafe = S(style.windowPadding);
         int trailingSpace = (cursorY > topStart) ? S(style.itemSpacingY) : 0;
         int contentBottom = cursorY - trailingSpace + static_cast<int>(std::round(windowScrollY)) + bottomSafe;
         int maxWinScroll = std::max(0, contentBottom - clientH);
