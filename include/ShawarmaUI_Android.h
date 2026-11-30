@@ -85,6 +85,7 @@ struct Style {
     int touchHeight     = 38;
     int animFps         = 30;
     int backdropFps     = 15;
+    bool enableWindowScroll = false;
 };
 
 struct RectI {
@@ -411,12 +412,11 @@ public:
         if (touchIsDraggingScroll) {
             if (activeScrollChildId != 0) {
                 childScrollMap.try_emplace(activeScrollChildId, 0.0f).first->second -= static_cast<float>(dy);
-            } else {
+            } else if (style.enableWindowScroll) {
                 windowScrollY -= static_cast<float>(dy);
             }
         }
         RequestRedraw(false);
-    }
 
     void OnTouchUp(int x, int y) {
         touchPos = { x, y };
@@ -1035,7 +1035,7 @@ public:
         bool disabled = IsDisabled();
 
         bool touched = RegisterInteractive(x, y, w, h, disabled);
-        if (touched && touchDown) {
+        if (touched && touchDown && activeDragId == 0) {
             activeScrollChildId = id;
         }
 
@@ -2097,7 +2097,8 @@ private:
         hasBackdropAnimation = false;
 
         int pad = S(style.windowPadding);
-        int topStart = std::max(pad, safeAreaTop + S(8));
+        int topStart = (safeAreaTop > 0) ? (safeAreaTop + S(2)) : pad;
+        if (!style.enableWindowScroll) windowScrollY = 0.0f;
         windowScrollY = std::max(0.0f, windowScrollY);
 
         regionLeft = pad;
