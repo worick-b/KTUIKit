@@ -6,15 +6,18 @@
 #include "ShawarmaUI_Android.h"
 #include "ShawarmaIcons.h"
 
-#include <string>
-#include <vector>
-#include <cmath>
 #include <algorithm>
+#include <array>
+#include <cmath>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
 
 struct TaskItem {
     std::string title;
     std::string tag;
-    bool done;
+    bool done = false;
 };
 
 static NVGcontext* g_vg = nullptr;
@@ -56,42 +59,46 @@ static std::vector<TaskItem> g_tasks = {
     { "Publish automated APK workflow", "CI/CD", false }
 };
 static int g_selectedTask = 0;
-static std::string g_newTaskName = "";
+static std::string g_newTaskName;
 static std::string g_noteText =
     "ShawarmaUI Android!\n"
     "Toque aqui para editar textos longos com quebra automatica de linha (WrapTextCached) e barra de rolagem.\n\n"
     "Caminhos longos tambem quebram naturalmente: /storage/emulated/0/Download/ShawarmaUI/include/ShawarmaUI_Android.h";
 
-static void CallVoidMethodJNI(jmethodID mid) {
-    if (!g_jvm || !g_activityObj || !mid) return;
-    JNIEnv* env = nullptr;
-    bool attached = false;
-    if (g_jvm->GetEnv(reinterpret_cast<void**>(&env), JNI_VERSION_1_6) != JNI_OK) {
-        if (g_jvm->AttachCurrentThread(&env, nullptr) != JNI_OK) return;
-        attached = true;
-    }
-    env->CallVoidMethod(g_activityObj, mid);
-    if (attached) g_jvm->DetachCurrentThread();
+[[nodiscard]] static std::string IconLabel(std::string_view iconUtf8, std::string_view text) {
+    std::string out;
+    out.reserve(iconUtf8.size() + 2 + text.size());
+    out.append(iconUtf8);
+    out.append("  ");
+    out.append(text);
+    return out;
 }
 
-static void CallBoolMethodJNI(jmethodID mid, bool val) {
-    if (!g_jvm || !g_activityObj || !mid) return;
+template<typename Fn>
+static void WithJNIEnv(Fn&& fn) {
+    if (!g_jvm || !g_activityObj) return;
     JNIEnv* env = nullptr;
     bool attached = false;
     if (g_jvm->GetEnv(reinterpret_cast<void**>(&env), JNI_VERSION_1_6) != JNI_OK) {
         if (g_jvm->AttachCurrentThread(&env, nullptr) != JNI_OK) return;
         attached = true;
     }
-    env->CallVoidMethod(g_activityObj, mid, static_cast<jboolean>(val));
+    fn(env);
     if (attached) g_jvm->DetachCurrentThread();
 }
 
 static void OnRequestRedrawJNI() {
-    CallVoidMethodJNI(g_midRequestRender);
+    if (!g_midRequestRender) return;
+    WithJNIEnv([](JNIEnv* env) {
+        env->CallVoidMethod(g_activityObj, g_midRequestRender);
+    });
 }
 
 static void OnShowKeyboardJNI(bool show) {
-    CallBoolMethodJNI(g_midShowKeyboard, show);
+    if (!g_midShowKeyboard) return;
+    WithJNIEnv([show](JNIEnv* env) {
+        env->CallVoidMethod(g_activityObj, g_midShowKeyboard, static_cast<jboolean>(show));
+    });
 }
 
 static void RenderDemoUI() {
@@ -102,8 +109,11 @@ static void RenderDemoUI() {
     g_ui.SameLine();
     if (g_ui.Combo("theme_selector", g_themeIndex, g_themeNames, 175)) {
         g_ui.ApplyTheme(static_cast<ShawarmaUI::Theme>(g_themeIndex));
-        g_ui.Toast("Theme: " + g_themeNames.at(static_cast<size_t>(g_themeIndex)));
+        std::string msg = "Theme: ";
+        msg.append(g_themeNames.at(static_cast<size_t>(g_themeIndex)));
+        g_ui.Toast(msg);
     }
+
     bool isLandscape = g_ui.GetClientWidth() > g_ui.GetClientHeight();
     if (isLandscape) {
         g_ui.SameLineRight(125);
@@ -148,9 +158,11 @@ static void RenderDemoUI() {
         }
 
         if (auto p2 = g_ui.Panel("Vector Icons (ShawarmaIcons.h) & Feedback")) {
-            std::string playLabel = std::string(ShawarmaIcons::Play) + "  Play";
-            std::string saveLabel = std::string(ShawarmaIcons::Save) + "  Save";
-            int act = g_ui.ButtonRow({ playLabel, saveLabel, "Spinner" }, 38);
+            int act = g_ui.ButtonRow({
+                IconLabel(ShawarmaIcons::Play, "Play"),
+                IconLabel(ShawarmaIcons::Save, "Save"),
+                "Spinner"
+            }, 38);
             if (act == 0) {
                 g_ui.Toast("Playback started!", g_ui.style.success);
             } else if (act == 1) {
@@ -171,8 +183,7 @@ static void RenderDemoUI() {
     else if (g_currentTab == 1) {
         if (auto p = g_ui.Panel("Dynamic Task List")) {
             g_ui.InputText("inp_new_task", g_newTaskName, "New task description...");
-            std::string addLabel = std::string(ShawarmaIcons::PlusSquare) + "  Add Task";
-            if (g_ui.Button(addLabel, -1, 38) && !g_newTaskName.empty()) {
+            if (g_ui.Button(IconLabel(ShawarmaIcons::PlusSquare, "Add Task"), -1, 38) && !g_newTaskName.empty()) {
                 g_tasks.push_back({ g_newTaskName, "New", false });
                 g_newTaskName.clear();
                 g_ui.Toast("Task added!", g_ui.style.success);
@@ -187,15 +198,15 @@ static void RenderDemoUI() {
                     auto scopeId = g_ui.ID(i);
                     TaskItem& item = g_tasks.at(static_cast<size_t>(i));
 
-                    if (g_ui.SelectableRow(item.title, item.done ? "[Done]" : "[" + item.tag + "]", g_selectedTask == i, 44)) {
+                    std::string statusTag = item.done ? "(Done)" : ("(" + item.tag + ")");
+                    if (g_ui.SelectableRow(item.title, statusTag, g_selectedTask == i, 44)) {
                         g_selectedTask = i;
                     }
 
                     g_ui.Checkbox("Completed##chk", item.done);
                     g_ui.SameLineRight(105);
 
-                    std::string delLabel = std::string(ShawarmaIcons::Trash2) + " Remove##del";
-                    if (g_ui.Button(delLabel, 105, 30,
+                    if (g_ui.Button(IconLabel(ShawarmaIcons::Trash2, "Remove##del"), 105, 30,
                                     ShawarmaUI::Color(175, 35, 55, 230),
                                     ShawarmaUI::Color(215, 45, 70, 250))) {
                         indexToDelete = i;
@@ -216,8 +227,8 @@ static void RenderDemoUI() {
         if (auto pNotes = g_ui.Panel("Multiline Text Editor (Auto Word-Wrap)")) {
             g_ui.InputTextMultiline("editor_notes", g_noteText, -1, 140);
             g_ui.Spacing(4);
-            std::string clearLabel = std::string(ShawarmaIcons::XSquare) + "  Clear Notes";
-            if (g_ui.Button(clearLabel, -1, 36, g_ui.style.secondaryBtn, g_ui.style.secondaryBtnHover)) {
+            if (g_ui.Button(IconLabel(ShawarmaIcons::XSquare, "Clear Notes"), -1, 36,
+                            g_ui.style.secondaryBtn, g_ui.style.secondaryBtnHover)) {
                 g_noteText.clear();
                 g_ui.Toast("Notes cleared!");
             }
@@ -278,6 +289,7 @@ Java_com_shawarmaui_demo_MainActivity_nativeInit(JNIEnv* env, jobject thiz, jflo
     jclass cls = env->GetObjectClass(thiz);
     g_midRequestRender = env->GetMethodID(cls, "requestRenderFromNative", "()V");
     g_midShowKeyboard  = env->GetMethodID(cls, "setKeyboardVisible", "(Z)V");
+    env->DeleteLocalRef(cls);
 
     if (g_vg) {
         nvgDeleteGLES3(g_vg);
@@ -317,6 +329,7 @@ Java_com_shawarmaui_demo_MainActivity_nativeTouch(JNIEnv*, jobject, jint action,
 
 JNIEXPORT void JNICALL
 Java_com_shawarmaui_demo_MainActivity_nativeTextCommit(JNIEnv* env, jobject, jstring text) {
+    if (!text) return;
     const char* utf = env->GetStringUTFChars(text, nullptr);
     if (utf) {
         g_ui.OnTextCommit(utf);
@@ -331,3 +344,4 @@ Java_com_shawarmaui_demo_MainActivity_nativeKeySpecial(JNIEnv*, jobject, jint co
 }
 
 } // extern "C"
+
