@@ -85,7 +85,7 @@ struct Style {
     int touchHeight     = 38;
     int animFps         = 30;
     int backdropFps     = 15;
-    bool enableWindowScroll = false;
+    bool enableWindowScroll = true;
 };
 
 struct RectI {
@@ -404,7 +404,9 @@ public:
 
         if (!touchIsDraggingScroll && activeDragId == 0) {
             int totalMove = std::abs(x - touchStartPos.x) + std::abs(y - touchStartPos.y);
-            if (totalMove > S(8)) {
+            bool canScrollChild = (activeScrollChildId != 0) && (childMaxScrollMap[activeScrollChildId] > 0.0f);
+            bool canScrollWindow = style.enableWindowScroll && (lastMaxWinScroll > 0.0f);
+            if (totalMove > S(8) && (canScrollChild || canScrollWindow)) {
                 touchIsDraggingScroll = true;
             }
         }
@@ -412,7 +414,7 @@ public:
         if (touchIsDraggingScroll) {
             if (activeScrollChildId != 0) {
                 childScrollMap.try_emplace(activeScrollChildId, 0.0f).first->second -= static_cast<float>(dy);
-            } else if (style.enableWindowScroll) {
+            } else if (style.enableWindowScroll && lastMaxWinScroll > 0.0f) {
                 windowScrollY -= static_cast<float>(dy);
             }
         }
@@ -1864,6 +1866,7 @@ private:
     int focusedInputId = 0;
     bool inputRenderedThisFrame = false;
     float windowScrollY = 0.0f;
+    float lastMaxWinScroll = 0.0f;
     uint64_t cursorBlinkStart = 0;
     std::vector<std::string> pendingTextCommits;
     int pendingBackspaceCount = 0;
@@ -2121,6 +2124,7 @@ private:
         int bottomSafe = std::max(S(style.windowPadding), safeAreaBottom);
         int contentBottom = cursorY + static_cast<int>(std::round(windowScrollY)) + bottomSafe;
         int maxWinScroll = std::max(0, contentBottom - clientH);
+        lastMaxWinScroll = static_cast<float>(maxWinScroll);
         windowScrollY = std::clamp(windowScrollY, 0.0f, static_cast<float>(maxWinScroll));
 
         if (focusedInputId != 0 && !inputRenderedThisFrame) {
