@@ -76,11 +76,11 @@ struct Style {
     Color accent            = Color(248, 212, 108, 255);
 
     // Dimensões confortáveis para toque no Android (em dp)
-    int windowPadding   = 16;
-    int framePaddingX   = 12;
-    int framePaddingY   = 8;
-    int itemSpacingX    = 10;
-    int itemSpacingY    = 10;
+    int windowPadding   = 10;
+    int framePaddingX   = 10;
+    int framePaddingY   = 7;
+    int itemSpacingX    = 8;
+    int itemSpacingY    = 8;
     int rounding        = 8;
     int touchHeight     = 38;
     int animFps         = 30;
@@ -1094,8 +1094,20 @@ public:
         int lineH = S(22);
         int totalContentH = static_cast<int>(lines.size()) * lineH + pad * 2;
         int maxScroll = std::max(0, totalContentH - h);
+        childMaxScrollMap.insert_or_assign(id, static_cast<float>(maxScroll));
+
         float& scrollY = childScrollMap.try_emplace(id, 0.0f).first->second;
         if (changed) scrollY = static_cast<float>(maxScroll);
+
+        int sbHitW = S(16);
+        if (maxScroll > 0 && !disabled && !modalBlocking && openComboId == 0 &&
+            touchDown && IsTouchInRect(x + w - sbHitW, y, sbHitW, h)) {
+            activeDragId = id;
+            activeScrollChildId = 0;
+            float ratio = std::clamp(static_cast<float>(touchPos.y - (y + S(6))) / std::max(1.0f, static_cast<float>(h - S(12))), 0.0f, 1.0f);
+            scrollY = ratio * static_cast<float>(maxScroll);
+        }
+
         scrollY = std::clamp(scrollY, 0.0f, static_cast<float>(maxScroll));
 
         Color borderCol = focused ? style.borderFocus : style.border;
@@ -2109,7 +2121,7 @@ private:
         hasBackdropAnimation = false;
 
         int pad = S(style.windowPadding);
-        topStart = (safeAreaTop > 0) ? (safeAreaTop + S(2)) : pad;
+        topStart = (safeAreaTop > 0) ? safeAreaTop : pad;
         if (!style.enableWindowScroll || lastMaxWinScroll <= 0.0f) {
             windowScrollY = 0.0f;
         } else {
@@ -2120,8 +2132,6 @@ private:
         regionRight = clientW - pad;
         cursorX = regionLeft;
         cursorY = topStart - static_cast<int>(std::round(windowScrollY));
-        int bottomSafe = std::max(S(style.windowPadding), safeAreaBottom);
-        PushClip(0, topStart, clientW, std::max(0, clientH - topStart - bottomSafe));
         colCount = 1;
         disabledStack.clear();
 
@@ -2134,7 +2144,7 @@ private:
         while (!panelStack.empty()) EndPanel();
         while (!clipStack.empty()) PopClip();
 
-        int bottomSafe = std::max(S(style.windowPadding), safeAreaBottom);
+        int bottomSafe = (safeAreaBottom > 0) ? safeAreaBottom : S(style.windowPadding);
         int trailingSpace = (cursorY > topStart) ? S(style.itemSpacingY) : 0;
         int contentBottom = cursorY - trailingSpace + static_cast<int>(std::round(windowScrollY)) + bottomSafe;
         int maxWinScroll = std::max(0, contentBottom - clientH);
