@@ -104,12 +104,17 @@ static void RenderDemoUI() {
         g_ui.ApplyTheme(static_cast<ShawarmaUI::Theme>(g_themeIndex));
         g_ui.Toast("Theme: " + g_themeNames.at(static_cast<size_t>(g_themeIndex)));
     }
-    g_ui.SameLineWrap(125);
+    bool isLandscape = g_ui.GetClientWidth() > g_ui.GetClientHeight();
+    if (isLandscape) {
+        g_ui.SameLineRight(125);
+    } else {
+        g_ui.SameLineWrap(125);
+    }
     g_ui.Badge("C++17 • GLES3", g_ui.style.accent);
 
-    g_ui.Spacing(4);
+    g_ui.Spacing(isLandscape ? 12 : 6);
     g_ui.TabBar(g_currentTab, { "Controls", "Lists & Notes", "About & Modal" });
-    g_ui.Spacing(6);
+    g_ui.Spacing(8);
 
     // =================================================================
     // TAB 0: TOUCH CONTROLS, SLIDERS, INPUTS & VECTOR ICONS
