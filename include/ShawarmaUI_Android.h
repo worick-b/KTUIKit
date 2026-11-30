@@ -2121,7 +2121,7 @@ private:
         hasBackdropAnimation = false;
 
         int pad = S(style.windowPadding);
-        topStart = (safeAreaTop > 0) ? (safeAreaTop + S(6)) : pad;
+        topStart = pad;
         if (!style.enableWindowScroll || lastMaxWinScroll <= 0.0f) {
             windowScrollY = 0.0f;
         } else {
