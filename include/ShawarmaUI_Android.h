@@ -60,8 +60,8 @@ enum class Theme : uint8_t {
 
 struct Style {
     Color windowBg          = Color(11, 14, 22, 255);
-    Color panelBg           = Color(16, 22, 32, 175);
-    Color childBg           = Color(13, 18, 26, 165);
+    Color panelBg           = Color(16, 22, 32, 145);
+    Color childBg           = Color(13, 18, 26, 135);
     Color popupBg           = Color(16, 22, 32, 245);
     Color tooltipBg         = Color(14, 19, 28, 245);
     Color modalDimBg        = Color(6, 8, 14, 195);
@@ -69,7 +69,7 @@ struct Style {
     Color borderFocus       = Color(24, 218, 156, 255);
     Color text              = Color(246, 243, 244, 255);
     Color textDim           = Color(168, 156, 160, 255);
-    Color frameBg           = Color(20, 28, 40, 175);
+    Color frameBg           = Color(20, 28, 40, 155);
     Color frameHover        = Color(26, 38, 52, 210);
     Color checkMark         = Color(24, 218, 156, 255);
     Color sliderGrab        = Color(18, 152, 118, 255);
@@ -1646,7 +1646,7 @@ public:
         return selectionChanged;
     }
 
-    bool SliderFloat(float& value, float minVal, float maxVal, int customWidth = -1, int customHeight = 26,
+    bool SliderFloat(float& value, float minVal, float maxVal, int customWidth = -1, int customHeight = 28,
                      std::string_view overlayUtf8 = "", bool* outIsDragging = nullptr) {
         int id = MakeWidgetId("sldf");
         int availW = GetAvailWidth();
@@ -1683,22 +1683,27 @@ public:
 
         Color trackCol = disabled ? style.disabledBg : Color::Lerp(style.frameBg, style.frameHover, dragT);
         Color fillCol  = disabled ? style.disabledText : style.sliderGrab;
+        Color knobCol  = disabled ? style.disabledText : Color::Lerp(fillCol, style.text, 0.55f);
         std::string overlayCopy(overlayUtf8);
 
-        QueueOrDraw([this, x, y, w, h, norm, trackCol, fillCol, overlayCopy = std::move(overlayCopy)]() {
-            int trackH = std::max(S(8), h / 3);
+        QueueOrDraw([this, x, y, w, h, norm, trackCol, fillCol, knobCol, overlayCopy = std::move(overlayCopy)]() {
+            int trackH = std::max(S(16), h);
             int trackY = y + (h - trackH) / 2;
-            DrawRoundRect(x, trackY, w, trackH, trackH / 2, trackCol, style.border);
+            int radius = trackH / 2;
+            DrawRoundRect(x, trackY, w, trackH, radius, trackCol, style.border);
 
-            int fillW = static_cast<int>(std::round(w * norm));
+            int pad = S(3);
+            int grabSz = std::max(S(10), trackH - pad * 2);
+            int rawFillW = static_cast<int>(std::round(w * norm));
+            int grabX = std::clamp(x + rawFillW - grabSz / 2, x + pad, x + std::max(pad, w - grabSz - pad));
+            int grabY = trackY + (trackH - grabSz) / 2;
+
+            int fillW = (norm <= 0.001f) ? 0 : std::min(w, (grabX - x) + grabSz + pad);
             if (fillW > 0) {
-                DrawRoundRect(x, trackY, fillW, trackH, trackH / 2, fillCol, fillCol);
+                DrawRoundRect(x, trackY, fillW, trackH, radius, fillCol, fillCol);
             }
 
-            int grabSz = std::max(S(18), h - S(2));
-            int grabX = std::clamp(x + fillW - grabSz / 2, x, x + std::max(0, w - grabSz));
-            int grabY = y + (h - grabSz) / 2;
-            DrawRoundRect(grabX, grabY, grabSz, grabSz, grabSz / 2, style.text, fillCol);
+            DrawRoundRect(grabX, grabY, grabSz, grabSz, grabSz / 2, knobCol, fillCol);
 
             if (!overlayCopy.empty()) {
                 DrawTextInternal(x, y, w, h, overlayCopy, style.text, true, ALIGN_CENTER);
