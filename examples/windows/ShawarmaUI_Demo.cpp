@@ -1,13 +1,15 @@
 #include "ShawarmaUI.h"
-#include <string>
-#include <vector>
-#include <cmath>
+
 #include <algorithm>
+#include <cmath>
+#include <string>
+#include <string_view>
+#include <vector>
 
 struct TaskItem {
     std::string title;
     std::string tag;
-    bool done;
+    bool done = false;
 };
 
 struct ShowcaseState {
@@ -40,7 +42,7 @@ struct ShowcaseState {
         { "Test release build on GitHub Actions", "CI/CD", false }
     };
     int selectedTask = 0;
-    std::string newTaskName = "";
+    std::string newTaskName;
 
     // Tab 2: Multiline & Word-Wrap Showcase
     std::string multilineNote =
@@ -51,8 +53,8 @@ struct ShowcaseState {
 
 ShawarmaUI::Context g_ui;
 
-void OnFileDropDemo(const std::string& filePath) {
-    g_demo.droppedFile = filePath;
+void OnFileDropDemo(std::string_view filePath) {
+    g_demo.droppedFile = std::string(filePath);
     g_ui.Toast("File received via Drag & Drop!", g_ui.style.success);
 }
 
@@ -65,9 +67,11 @@ void RenderShowcase(ShawarmaUI::Context& ctx) {
     ctx.SameLine();
     if (ctx.Combo("theme_selector", g_demo.themeIndex, g_demo.themeNames, 195)) {
         ctx.ApplyTheme(static_cast<ShawarmaUI::Theme>(g_demo.themeIndex));
-        ctx.Toast("Theme switched: " + g_demo.themeNames.at(static_cast<size_t>(g_demo.themeIndex)));
+        std::string msg = "Theme switched: ";
+        msg.append(g_demo.themeNames.at(static_cast<size_t>(g_demo.themeIndex)));
+        ctx.Toast(msg);
     }
-    ctx.SameLineWrap(180);
+    ctx.SameLineWrap(185);
     ctx.Badge(isD2D ? "C++17 • Direct2D Active" : "C++17 • GDI Fallback",
               isD2D ? ctx.style.success : ctx.style.warning);
 
@@ -103,14 +107,14 @@ void RenderShowcase(ShawarmaUI::Context& ctx) {
 
             {
                 auto dis = ctx.Disabled(!g_demo.enableTurbo);
-                ctx.SliderInt(g_demo.targetFps, 15, 144, -1, 20, " FPS");
+                ctx.SliderInt(g_demo.targetFps, 15, 144, -1, 22, " FPS");
 
                 int pct = static_cast<int>(std::round(g_demo.opacity * 100.0f));
                 std::string opacityLabel = "Glass Opacity: " + std::to_string(pct) + "%";
-                ctx.SliderFloat(g_demo.opacity, 0.10f, 1.0f, -1, 20, opacityLabel);
+                ctx.SliderFloat(g_demo.opacity, 0.10f, 1.0f, -1, 22, opacityLabel);
             }
 
-            ctx.ProgressBar(g_demo.opacity, -1, 14, ShawarmaUI::Color(0, 0, 0, 0), "Synchronized Progress Bar");
+            ctx.ProgressBar(g_demo.opacity, -1, 16, ShawarmaUI::Color(0, 0, 0, 0), "Synchronized Progress Bar");
         }
 
         if (auto p2 = ctx.Panel("Drag & Drop and Feedback")) {
@@ -138,8 +142,8 @@ void RenderShowcase(ShawarmaUI::Context& ctx) {
         if (auto p = ctx.Panel("Parent Panel (Nesting + Scroll)")) {
             if (auto sub = ctx.Panel("Add New Task (Nested Panel)", ctx.style.warning)) {
                 ctx.InputText("inp_new_task", g_demo.newTaskName, "Task description...", 360);
-                ctx.SameLineWrap(60);
-                if (ctx.Button("Add##add_task", -1, 28) && !g_demo.newTaskName.empty()) {
+                ctx.SameLineWrap(64);
+                if (ctx.Button("Add##add_task", -1, 30) && !g_demo.newTaskName.empty()) {
                     g_demo.tasks.push_back({ g_demo.newTaskName, "New", false });
                     g_demo.newTaskName.clear();
                     ctx.Toast("Task added!", ctx.style.success);
@@ -155,11 +159,12 @@ void RenderShowcase(ShawarmaUI::Context& ctx) {
                     auto scopeId = ctx.ID(i);
                     TaskItem& item = g_demo.tasks.at(static_cast<size_t>(i));
 
+                    std::string statusTag = item.done ? "(Done)" : ("(" + item.tag + ")");
                     bool clicked = ctx.SelectableRow(
                         item.title,
-                        item.done ? "[Done]" : "[" + item.tag + "]",
+                        statusTag,
                         g_demo.selectedTask == i,
-                        34
+                        36
                     );
                     if (clicked) {
                         g_demo.selectedTask = i;
@@ -167,7 +172,7 @@ void RenderShowcase(ShawarmaUI::Context& ctx) {
 
                     ctx.Checkbox("Done##chk", item.done);
                     ctx.SameLineRight(95);
-                    if (ctx.Button("Remove##del", 95, 24,
+                    if (ctx.Button("Remove##del", 95, 26,
                                    ShawarmaUI::Color(175, 35, 55, 220),
                                    ShawarmaUI::Color(215, 45, 70, 250))) {
                         indexToDelete = i;
@@ -222,12 +227,11 @@ void RenderShowcase(ShawarmaUI::Context& ctx) {
         ctx.TextColored(ctx.style.textDim, "This modal blocks clicks on widgets behind it.");
         ctx.Spacing();
 
-        if (ctx.Button("Confirm", 120, 30)) {
+        int mAct = ctx.ButtonRow({ "Confirm", "Cancel" }, 30);
+        if (mAct == 0) {
             ctx.Toast("Confirmed!", ctx.style.success);
             ctx.CloseCurrentPopup();
-        }
-        ctx.SameLine();
-        if (ctx.Button("Cancel", 120, 30, ctx.style.secondaryBtn, ctx.style.secondaryBtnHover)) {
+        } else if (mAct == 1) {
             ctx.CloseCurrentPopup();
         }
     }
@@ -237,7 +241,7 @@ int main() {
     g_ui.ApplyTheme(ShawarmaUI::Theme::TealGold);
     g_ui.EnableThemePersistence(L"ShawarmaUIShowcaseHybrid");
 
-    if (!g_ui.Create("ShawarmaUI - Hybrid Direct2D + GDI Showcase (C++17)", 640, 560)) {
+    if (!g_ui.Create("ShawarmaUI - Hybrid Direct2D + GDI Showcase (C++17)", 640, 580)) {
         return 1;
     }
 
