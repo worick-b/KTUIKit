@@ -50,46 +50,44 @@ struct Color {
 };
 
 enum class Theme : uint8_t {
-    TealGold = 0,
-    NeonRed,
+    CrimsonGold = 0,
     CyberPurple,
-    RoseGold,
+    VelvetRose,
     LightClean,
     Count
 };
-
 struct Style {
-    Color windowBg          = Color(11, 14, 22, 255);
-    Color panelBg           = Color(16, 22, 32, 145);
-    Color childBg           = Color(13, 18, 26, 135);
-    Color popupBg           = Color(16, 22, 32, 245);
-    Color tooltipBg         = Color(14, 19, 28, 245);
-    Color modalDimBg        = Color(6, 8, 14, 195);
-    Color border            = Color(248, 212, 108, 165);
-    Color borderFocus       = Color(24, 218, 156, 255);
-    Color text              = Color(246, 243, 244, 255);
-    Color textDim           = Color(168, 156, 160, 255);
-    Color frameBg           = Color(20, 28, 40, 155);
-    Color frameHover        = Color(26, 38, 52, 210);
-    Color checkMark         = Color(24, 218, 156, 255);
-    Color sliderGrab        = Color(18, 152, 118, 255);
-    Color button            = Color(18, 198, 148, 235);
-    Color buttonGradEnd     = Color(10, 122, 142, 245);
-    Color buttonHover       = Color(22, 162, 128, 255);
-    Color buttonActive      = Color(12, 145, 128, 255);
-    Color toggleActive      = Color(16, 184, 144, 240);
-    Color toggleHover       = Color(22, 162, 128, 255);
-    Color separator         = Color(255, 255, 255, 28);
-    Color disabledBg        = Color(30, 24, 26, 150);
-    Color disabledText      = Color(115, 104, 108, 255);
-    Color scrollbarBg       = Color(14, 20, 30, 170);
-    Color scrollbarGrab     = Color(248, 212, 108, 140);
-    Color secondaryBtn      = Color(22, 32, 46, 240);
-    Color secondaryBtnHover = Color(30, 44, 62, 250);
+    Color windowBg          = Color(24, 3, 4, 255);
+    Color panelBg           = Color(44, 6, 8, 165);
+    Color childBg           = Color(34, 4, 6, 150);
+    Color popupBg           = Color(40, 6, 8, 248);
+    Color tooltipBg         = Color(32, 4, 6, 248);
+    Color modalDimBg        = Color(12, 1, 2, 200);
+    Color border            = Color(246, 208, 120, 175);
+    Color borderFocus       = Color(255, 224, 145, 255);
+    Color text              = Color(248, 242, 236, 255);
+    Color textDim           = Color(196, 166, 158, 255);
+    Color frameBg           = Color(56, 8, 10, 175);
+    Color frameHover        = Color(84, 12, 16, 215);
+    Color checkMark         = Color(246, 208, 120, 255);
+    Color sliderGrab        = Color(218, 28, 36, 255);
+    Color button            = Color(168, 10, 14, 240);
+    Color buttonGradEnd     = Color(82, 4, 6, 250);
+    Color buttonHover       = Color(196, 16, 20, 255);
+    Color buttonActive      = Color(124, 6, 10, 255);
+    Color toggleActive      = Color(176, 12, 16, 245);
+    Color toggleHover       = Color(204, 18, 22, 255);
+    Color separator         = Color(246, 208, 120, 45);
+    Color disabledBg        = Color(38, 14, 16, 150);
+    Color disabledText      = Color(128, 96, 98, 255);
+    Color scrollbarBg       = Color(34, 5, 7, 175);
+    Color scrollbarGrab     = Color(246, 208, 120, 150);
+    Color secondaryBtn      = Color(64, 10, 14, 240);
+    Color secondaryBtnHover = Color(88, 14, 18, 250);
     Color success           = Color(129, 199, 132, 255);
     Color warning           = Color(255, 213, 79, 255);
-    Color danger            = Color(229, 115, 115, 255);
-    Color accent            = Color(248, 212, 108, 255);
+    Color danger            = Color(255, 110, 110, 255);
+    Color accent            = Color(246, 208, 120, 255);
 
     int windowPadding       = 10;
     int framePaddingX       = 10;
@@ -118,7 +116,7 @@ struct PointI {
 class Context {
 public:
     Style style;
-    Theme currentTheme = Theme::TealGold;
+    Theme currentTheme = Theme::CrimsonGold;
     float backdropSeed = 0.0f;
     NVGcontext* vg = nullptr;
     float dpiScale = 1.0f;
@@ -238,96 +236,99 @@ public:
     void ApplyTheme(Theme theme) {
         currentTheme = theme;
         style = Style{};
-        if (theme == Theme::NeonRed) {
-            style.windowBg          = Color(12, 12, 16, 255);
-            style.panelBg           = Color(24, 16, 22, 145);
-            style.childBg           = Color(20, 14, 18, 135);
-            style.popupBg           = Color(24, 20, 28, 240);
-            style.tooltipBg         = Color(20, 18, 24, 245);
-            style.modalDimBg        = Color(8, 6, 10, 185);
-            style.border            = Color(230, 25, 65, 110);
-            style.borderFocus       = Color(255, 50, 90, 255);
-            style.frameBg           = Color(36, 18, 24, 155);
-            style.frameHover        = Color(62, 20, 34, 195);
-            style.checkMark         = Color(235, 35, 75, 255);
-            style.sliderGrab        = Color(255, 40, 85, 255);
-            style.button            = Color(225, 32, 68, 235);
-            style.buttonGradEnd     = Color(165, 16, 42, 245);
-            style.buttonHover       = Color(245, 45, 82, 250);
-            style.buttonActive      = Color(185, 20, 50, 255);
-            style.toggleActive      = Color(225, 32, 68, 240);
-            style.toggleHover       = Color(250, 48, 88, 255);
-            style.scrollbarBg       = Color(28, 22, 25, 160);
-            style.scrollbarGrab     = Color(98, 76, 84, 225);
-            style.secondaryBtn      = Color(43, 50, 64, 240);
-            style.secondaryBtnHover = Color(58, 68, 86, 250);
-            style.accent            = Color(255, 105, 130, 255);
-        } else if (theme == Theme::CyberPurple) {
-            style.windowBg      = Color(13, 15, 20, 255);
-            style.panelBg       = Color(24, 27, 36, 145);
-            style.childBg       = Color(20, 23, 30, 135);
-            style.popupBg       = Color(28, 32, 42, 240);
-            style.border        = Color(140, 110, 190, 85);
-            style.borderFocus   = Color(186, 104, 200, 255);
-            style.frameBg       = Color(32, 36, 46, 155);
-            style.frameHover    = Color(46, 52, 66, 195);
-            style.checkMark     = Color(206, 147, 216, 255);
-            style.sliderGrab    = Color(186, 104, 200, 255);
-            style.button        = Color(142, 44, 205, 235);
-            style.buttonGradEnd = Color(92, 22, 148, 245);
-            style.buttonHover   = Color(142, 36, 170, 245);
-            style.buttonActive  = Color(74, 20, 140, 255);
-            style.toggleActive  = Color(123, 31, 162, 240);
-            style.toggleHover   = Color(156, 39, 176, 255);
-            style.accent        = Color(206, 147, 216, 255);
-        } else if (theme == Theme::RoseGold) {
-            style.windowBg      = Color(12, 12, 15, 255);
-            style.panelBg       = Color(26, 25, 30, 145);
-            style.childBg       = Color(20, 19, 24, 135);
-            style.popupBg       = Color(24, 23, 28, 240);
-            style.border        = Color(255, 255, 255, 38);
-            style.borderFocus   = Color(224, 128, 108, 230);
-            style.frameBg       = Color(38, 36, 43, 150);
-            style.frameHover    = Color(54, 50, 60, 190);
-            style.checkMark     = Color(224, 128, 108, 255);
-            style.sliderGrab    = Color(230, 136, 115, 255);
-            style.button        = Color(214, 98, 96, 235);
-            style.buttonGradEnd = Color(168, 66, 68, 245);
-            style.buttonHover   = Color(230, 114, 112, 250);
-            style.buttonActive  = Color(178, 68, 76, 255);
-            style.toggleActive  = Color(214, 98, 96, 245);
-            style.toggleHover   = Color(235, 118, 116, 255);
-            style.accent        = Color(242, 168, 148, 255);
+        if (theme == Theme::CyberPurple) {
+            style.windowBg          = Color(13, 15, 22, 255);
+            style.panelBg           = Color(24, 26, 38, 155);
+            style.childBg           = Color(19, 21, 31, 140);
+            style.popupBg           = Color(26, 28, 42, 245);
+            style.tooltipBg         = Color(20, 22, 34, 248);
+            style.modalDimBg        = Color(7, 8, 14, 195);
+            style.border            = Color(165, 125, 225, 130);
+            style.borderFocus       = Color(208, 148, 245, 255);
+            style.text              = Color(244, 242, 250, 255);
+            style.textDim           = Color(172, 164, 196, 255);
+            style.frameBg           = Color(32, 35, 50, 165);
+            style.frameHover        = Color(48, 52, 74, 205);
+            style.checkMark         = Color(214, 154, 248, 255);
+            style.sliderGrab        = Color(186, 104, 228, 255);
+            style.button            = Color(142, 44, 205, 235);
+            style.buttonGradEnd     = Color(86, 20, 148, 245);
+            style.buttonHover       = Color(164, 62, 224, 250);
+            style.buttonActive      = Color(102, 26, 165, 255);
+            style.toggleActive      = Color(148, 48, 210, 240);
+            style.toggleHover       = Color(172, 68, 232, 255);
+            style.separator         = Color(186, 145, 240, 42);
+            style.disabledBg        = Color(26, 24, 36, 150);
+            style.disabledText      = Color(112, 106, 132, 255);
+            style.scrollbarBg       = Color(20, 22, 34, 170);
+            style.scrollbarGrab     = Color(176, 130, 235, 155);
+            style.secondaryBtn      = Color(38, 42, 62, 240);
+            style.secondaryBtnHover = Color(54, 60, 86, 250);
+            style.success           = Color(129, 199, 132, 255);
+            style.warning           = Color(255, 213, 79, 255);
+            style.danger            = Color(239, 110, 130, 255);
+            style.accent            = Color(214, 154, 248, 255);
+        } else if (theme == Theme::VelvetRose) {
+            style.windowBg          = Color(28, 12, 22, 255);
+            style.panelBg           = Color(48, 20, 36, 165);
+            style.childBg           = Color(38, 16, 29, 150);
+            style.popupBg           = Color(44, 18, 34, 248);
+            style.tooltipBg         = Color(36, 14, 28, 248);
+            style.modalDimBg        = Color(14, 5, 10, 200);
+            style.border            = Color(248, 175, 198, 170);
+            style.borderFocus       = Color(255, 205, 220, 255);
+            style.text              = Color(255, 244, 248, 255);
+            style.textDim           = Color(218, 176, 194, 255);
+            style.frameBg           = Color(64, 26, 48, 175);
+            style.frameHover        = Color(92, 38, 68, 215);
+            style.checkMark         = Color(255, 150, 188, 255);
+            style.sliderGrab        = Color(242, 126, 168, 255);
+            style.button            = Color(224, 92, 144, 240);
+            style.buttonGradEnd     = Color(148, 44, 92, 250);
+            style.buttonHover       = Color(242, 112, 162, 255);
+            style.buttonActive      = Color(178, 58, 108, 255);
+            style.toggleActive      = Color(228, 98, 148, 245);
+            style.toggleHover       = Color(246, 118, 168, 255);
+            style.separator         = Color(248, 175, 198, 48);
+            style.disabledBg        = Color(44, 22, 34, 150);
+            style.disabledText      = Color(146, 106, 124, 255);
+            style.scrollbarBg       = Color(40, 16, 30, 175);
+            style.scrollbarGrab     = Color(248, 165, 195, 160);
+            style.secondaryBtn      = Color(74, 30, 54, 240);
+            style.secondaryBtnHover = Color(102, 42, 74, 250);
+            style.accent            = Color(255, 182, 206, 255);
         } else if (theme == Theme::LightClean) {
-            style.windowBg          = Color(210, 220, 234, 255);
-            style.panelBg           = Color(234, 240, 248, 205);
-            style.childBg           = Color(226, 234, 244, 190);
-            style.popupBg           = Color(238, 243, 250, 245);
-            style.tooltipBg         = Color(28, 34, 46, 240);
-            style.border            = Color(155, 172, 196, 165);
-            style.borderFocus       = Color(38, 106, 210, 255);
-            style.text              = Color(26, 32, 44, 255);
-            style.textDim           = Color(88, 98, 116, 255);
-            style.frameBg           = Color(204, 215, 230, 200);
-            style.frameHover        = Color(190, 204, 222, 225);
-            style.checkMark         = Color(38, 106, 210, 255);
-            style.sliderGrab        = Color(38, 106, 210, 255);
-            style.button            = Color(188, 202, 222, 235);
-            style.buttonGradEnd     = Color(24, 86, 192, 245);
-            style.buttonHover       = Color(172, 188, 212, 250);
-            style.buttonActive      = Color(156, 174, 202, 255);
-            style.toggleActive      = Color(48, 122, 235, 245);
-            style.toggleHover       = Color(62, 134, 242, 255);
-            style.disabledBg        = Color(206, 216, 228, 180);
-            style.disabledText      = Color(135, 146, 164, 255);
-            style.scrollbarBg       = Color(204, 215, 230, 175);
-            style.scrollbarGrab     = Color(148, 162, 184, 225);
-            style.secondaryBtn      = Color(186, 198, 216, 240);
-            style.secondaryBtnHover = Color(168, 184, 206, 250);
-            style.success           = Color(32, 132, 52, 255);
-            style.warning           = Color(180, 108, 0, 255);
-            style.danger            = Color(195, 42, 42, 255);
-            style.accent            = Color(28, 92, 196, 255);
+            style.windowBg          = Color(234, 238, 244, 255);
+            style.panelBg           = Color(246, 248, 252, 215);
+            style.childBg           = Color(238, 242, 248, 200);
+            style.popupBg           = Color(248, 250, 253, 250);
+            style.tooltipBg         = Color(32, 38, 50, 245);
+            style.modalDimBg        = Color(20, 26, 38, 120);
+            style.border            = Color(186, 196, 212, 185);
+            style.borderFocus       = Color(45, 110, 215, 255);
+            style.text              = Color(28, 34, 46, 255);
+            style.textDim           = Color(96, 108, 128, 255);
+            style.frameBg           = Color(224, 230, 240, 210);
+            style.frameHover        = Color(212, 220, 234, 235);
+            style.checkMark         = Color(45, 110, 215, 255);
+            style.sliderGrab        = Color(45, 110, 215, 255);
+            style.button            = Color(56, 122, 226, 245);
+            style.buttonGradEnd     = Color(36, 94, 196, 250);
+            style.buttonHover       = Color(72, 136, 236, 255);
+            style.buttonActive      = Color(30, 82, 176, 255);
+            style.toggleActive      = Color(48, 118, 224, 245);
+            style.toggleHover       = Color(66, 134, 238, 255);
+            style.separator         = Color(175, 186, 204, 95);
+            style.disabledBg        = Color(222, 228, 236, 180);
+            style.disabledText      = Color(145, 155, 172, 255);
+            style.scrollbarBg       = Color(222, 228, 238, 180);
+            style.scrollbarGrab     = Color(162, 174, 194, 220);
+            style.secondaryBtn      = Color(216, 224, 236, 240);
+            style.secondaryBtnHover = Color(200, 210, 226, 250);
+            style.success           = Color(34, 138, 68, 255);
+            style.warning           = Color(190, 118, 12, 255);
+            style.danger            = Color(204, 52, 58, 255);
+            style.accent            = Color(38, 102, 204, 255);
         }
     }
 
@@ -338,11 +339,10 @@ public:
 
     [[nodiscard]] std::string_view GetCurrentThemeName() const noexcept {
         switch (currentTheme) {
-            case Theme::NeonRed:     return "Neon Red";
             case Theme::CyberPurple: return "Cyber Purple";
-            case Theme::RoseGold:    return "Rose Gold";
+            case Theme::VelvetRose:  return "Velvet Rose";
             case Theme::LightClean:  return "Light Clean";
-            default:                 return "Teal Gold";
+            default:                 return "Crimson Gold";
         }
     }
 
@@ -1274,7 +1274,8 @@ public:
         Color offBg = Color::Lerp(style.frameBg, style.frameHover, pressT);
         Color onBg  = Color::Lerp(style.toggleActive, style.toggleHover, pressT);
         Color trackCol = disabled ? style.disabledBg : Color::Lerp(offBg, onBg, switchT);
-        Color knobCol  = disabled ? style.disabledText : Color::Lerp(style.textDim, style.text, switchT);
+        Color knobOnCol = (currentTheme == Theme::LightClean) ? Color(255, 255, 255, 255) : style.text;
+        Color knobCol   = disabled ? style.disabledText : Color::Lerp(style.textDim, knobOnCol, switchT);
         Color txtCol   = disabled ? style.disabledText : style.text;
 
         QueueOrDraw([this, x, y, h, swW, swH, totalW, disabled, switchT, trackCol, knobCol, txtCol, disp = std::move(disp)]() {
@@ -1684,6 +1685,9 @@ public:
         Color trackCol = disabled ? style.disabledBg : Color::Lerp(style.frameBg, style.frameHover, dragT);
         Color fillCol  = disabled ? style.disabledText : style.sliderGrab;
         Color knobCol  = disabled ? style.disabledText : Color::Lerp(fillCol, style.text, 0.55f);
+        Color overlayCol = (currentTheme == Theme::LightClean && norm > 0.45f)
+                         ? Color(248, 250, 253, 255)
+                         : style.text;
         std::string overlayCopy(overlayUtf8);
 
         QueueOrDraw([this, x, y, w, h, norm, trackCol, fillCol, knobCol, overlayCopy = std::move(overlayCopy)]() {
@@ -1706,7 +1710,7 @@ public:
             DrawRoundRect(grabX, grabY, grabSz, grabSz, grabSz / 2, knobCol, fillCol);
 
             if (!overlayCopy.empty()) {
-                DrawTextInternal(x, y, w, h, overlayCopy, style.text, true, ALIGN_CENTER);
+                DrawTextInternal(x, y, w, h, overlayCopy, overlayCol, true, ALIGN_CENTER);
             }
         });
 
@@ -1737,6 +1741,9 @@ public:
         int h = S(customHeight);
         int x = cursorX, y = cursorY;
         Color barCol = (fillCol.a > 0) ? fillCol : style.button;
+        Color overlayCol = (currentTheme == Theme::LightClean && fraction > 0.45f)
+                         ? Color(248, 250, 253, 255)
+                         : style.text;
         std::string overlayCopy(overlayUtf8);
 
         QueueOrDraw([this, x, y, w, h, fraction, barCol, overlayCopy = std::move(overlayCopy)]() {
@@ -1746,7 +1753,7 @@ public:
                 DrawRoundRect(x + 1, y + 1, fillW, h - 2, S(4), barCol, barCol);
             }
             if (!overlayCopy.empty()) {
-                DrawTextInternal(x, y, w, h, overlayCopy, style.text, true, ALIGN_CENTER);
+                DrawTextInternal(x, y, w, h, overlayCopy, overlayCol, true, ALIGN_CENTER);
             }
         });
 
@@ -2354,34 +2361,30 @@ private:
         float ox3 = std::sin(t * 0.41f + 2.1f) * S(65);
         float oy3 = std::cos(t * 0.37f + 1.1f) * S(55);
 
-        NVGcolor bgTop = nvgRGBA(11, 14, 22, 255);
-        NVGcolor bgBot = nvgRGBA(8, 11, 17, 255);
-        NVGcolor cOrb1 = nvgRGBA(24, 198, 152, 70);
-        NVGcolor cOrb2 = nvgRGBA(12, 138, 156, 65);
-        NVGcolor cOrb3 = nvgRGBA(16, 165, 135, 45);
+        NVGcolor bgTop = nvgRGBA(26, 2, 3, 255);
+        NVGcolor bgBot = nvgRGBA(68, 4, 6, 255);
+        NVGcolor cOrb1 = nvgRGBA(188, 12, 16, 95);
+        NVGcolor cOrb2 = nvgRGBA(138, 6, 10, 80);
+        NVGcolor cOrb3 = nvgRGBA(235, 185, 95, 32);
 
-        if (currentTheme == Theme::NeonRed) {
-            bgTop = nvgRGBA(14, 10, 14, 255);
-            bgBot = nvgRGBA(8, 8, 10, 255);
-            cOrb1 = nvgRGBA(245, 55, 95, 85);
-            cOrb2 = nvgRGBA(210, 40, 80, 70);
-            cOrb3 = nvgRGBA(180, 60, 100, 45);
-        } else if (currentTheme == Theme::RoseGold) {
-            bgTop = nvgRGBA(14, 13, 16, 255);
-            cOrb1 = nvgRGBA(235, 145, 120, 90);
-            cOrb2 = nvgRGBA(205, 125, 110, 75);
-            cOrb3 = nvgRGBA(185, 135, 125, 50);
+        if (currentTheme == Theme::VelvetRose) {
+            bgTop = nvgRGBA(32, 11, 24, 255);
+            bgBot = nvgRGBA(68, 22, 48, 255);
+            cOrb1 = nvgRGBA(245, 115, 165, 95);
+            cOrb2 = nvgRGBA(210, 75, 135, 80);
+            cOrb3 = nvgRGBA(255, 195, 215, 45);
         } else if (currentTheme == Theme::CyberPurple) {
             bgTop = nvgRGBA(13, 14, 22, 255);
+            bgBot = nvgRGBA(28, 14, 52, 255);
             cOrb1 = nvgRGBA(185, 110, 235, 85);
             cOrb2 = nvgRGBA(130, 95, 220, 75);
             cOrb3 = nvgRGBA(110, 140, 230, 50);
         } else if (currentTheme == Theme::LightClean) {
-            bgTop = nvgRGBA(206, 218, 234, 255);
-            bgBot = nvgRGBA(190, 205, 224, 255);
-            cOrb1 = nvgRGBA(110, 160, 235, 80);
-            cOrb2 = nvgRGBA(135, 180, 242, 70);
-            cOrb3 = nvgRGBA(235, 242, 252, 95);
+            bgTop = nvgRGBA(236, 240, 246, 255);
+            bgBot = nvgRGBA(224, 230, 240, 255);
+            cOrb1 = nvgRGBA(165, 198, 245, 55);
+            cOrb2 = nvgRGBA(185, 210, 248, 45);
+            cOrb3 = nvgRGBA(255, 255, 255, 85);
         }
 
         NVGpaint bgGrad = nvgLinearGradient(vg, 0.0f, 0.0f, static_cast<float>(w), static_cast<float>(h), bgTop, bgBot);
@@ -2458,10 +2461,18 @@ private:
             nvgFill(vg);
         }
 
+        NVGcolor rimTop = (currentTheme == Theme::CrimsonGold) ? nvgRGBA(246, 208, 120, 145)
+                        : (currentTheme == Theme::VelvetRose)  ? nvgRGBA(255, 195, 218, 155)
+                        : (currentTheme == Theme::CyberPurple) ? nvgRGBA(218, 165, 255, 140)
+                                                               : nvgRGBA(255, 255, 255, 75);
+        NVGcolor rimBot = (currentTheme == Theme::CrimsonGold) ? nvgRGBA(246, 208, 120, 35)
+                        : (currentTheme == Theme::VelvetRose)  ? nvgRGBA(255, 195, 218, 38)
+                        : (currentTheme == Theme::CyberPurple) ? nvgRGBA(218, 165, 255, 32)
+                                                               : nvgRGBA(255, 255, 255, 12);
+
         NVGpaint rimLight = nvgLinearGradient(
             vg, static_cast<float>(x), static_cast<float>(y), static_cast<float>(x), static_cast<float>(y + h),
-            nvgRGBA(255, 255, 255, 75),
-            nvgRGBA(255, 255, 255, 12)
+            rimTop, rimBot
         );
         nvgBeginPath(vg);
         nvgRoundedRect(vg, x + 0.5f, y + 0.5f, std::max(0.0f, w - 1.0f), std::max(0.0f, h - 1.0f), r);
