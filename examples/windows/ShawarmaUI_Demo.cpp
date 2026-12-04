@@ -16,10 +16,9 @@ struct ShowcaseState {
     int currentTab = 0;
     int themeIndex = 0;
     const std::vector<std::string> themeNames = {
-        "Teal Gold (Default)",
-        "Neon Red",
+        "Crimson Gold (Default)",
         "Cyber Purple",
-        "Rose Gold",
+        "Velvet Rose",
         "Light Clean"
     };
 
@@ -238,7 +237,7 @@ void RenderShowcase(ShawarmaUI::Context& ctx) {
 }
 
 int main() {
-    g_ui.ApplyTheme(ShawarmaUI::Theme::TealGold);
+    g_ui.ApplyTheme(ShawarmaUI::Theme::CrimsonGold);
     g_ui.EnableThemePersistence(L"ShawarmaUIShowcaseHybrid");
 
     if (!g_ui.Create("ShawarmaUI - Hybrid Direct2D + GDI Showcase (C++17)", 640, 580)) {
