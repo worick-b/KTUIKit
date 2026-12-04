@@ -34,8 +34,7 @@ static int g_height = 0;
 static int g_currentTab = 0;
 static int g_themeIndex = 0;
 static const std::vector<std::string> g_themeNames = {
-    "Teal Gold (Default)",
-    "Neon Red",
+    "Crimson Gold (Default)",
     "Cyber Purple",
     "Rose Gold",
     "Light Clean"
@@ -298,7 +297,7 @@ Java_com_shawarmaui_demo_MainActivity_nativeInit(JNIEnv* env, jobject thiz, jflo
     g_vg = nvgCreateGLES3(NVG_ANTIALIAS | NVG_STENCIL_STROKES);
     g_ui.InitGLES3(g_vg, density);
     g_ui.LoadIconFontFromMemory(ShawarmaUI::kIconFontTTF.data(), static_cast<int>(ShawarmaUI::kIconFontTTF.size()));
-    g_ui.ApplyTheme(ShawarmaUI::Theme::TealGold);
+    g_ui.ApplyTheme(ShawarmaUI::Theme::CrimsonGold);
 
     g_ui.onRequestRedraw = OnRequestRedrawJNI;
     g_ui.onShowKeyboard  = OnShowKeyboardJNI;
