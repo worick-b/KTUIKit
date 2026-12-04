@@ -1,5 +1,4 @@
-# 🥙 ShawarmaUI
-~Sweet Dreams (Are Made of This)
+# 🥙 `~Sweet Dreams (Are Made of This)`
 
 > *A UI Sexy Model — Ultra-lightweight, single-header Immediate-Mode library for Windows and Android.*
 
