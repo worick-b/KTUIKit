@@ -2,7 +2,7 @@
 
 > *A UI Sexy Model — Ultra-lightweight, single-header Immediate-Mode library for Windows and Android.*
 
-**ShawarmaUI** is a `single-header` retained/immediate hybrid GUI library built from scratch with zero external dependencies and **zero C-style arrays** (modern C++17 containers). Designed for high-performance utilities, launchers, media players or anything your stomach wants — native speed, crisp typography, and **~2–15 MB RAM** footprint even on legacy CPUs.
+`**ShawarmaUI**` Designed for high-performance — native speed, crisp typography, and `**Low RAM Footprint**` even on legacy CPUs. Immediate hybrid GUI library built from scratch with zero external dependencies and **zero C-style arrays** (modern C++17 containers). 
 
 ---
 
