@@ -1690,7 +1690,7 @@ public:
                          : style.text;
         std::string overlayCopy(overlayUtf8);
 
-        QueueOrDraw([this, x, y, w, h, norm, trackCol, fillCol, knobCol, overlayCopy = std::move(overlayCopy)]() {
+        QueueOrDraw([this, x, y, w, h, norm, trackCol, fillCol, knobCol, overlayCol, overlayCopy = std::move(overlayCopy)]() {
             int trackH = std::max(S(16), h);
             int trackY = y + (h - trackH) / 2;
             int radius = trackH / 2;
@@ -1746,7 +1746,7 @@ public:
                          : style.text;
         std::string overlayCopy(overlayUtf8);
 
-        QueueOrDraw([this, x, y, w, h, fraction, barCol, overlayCopy = std::move(overlayCopy)]() {
+        QueueOrDraw([this, x, y, w, h, fraction, barCol, overlayCol, overlayCopy = std::move(overlayCopy)]() {
             DrawRoundRect(x, y, w, h, S(4), style.frameBg, style.border);
             int fillW = static_cast<int>(std::round((w - 2) * fraction));
             if (fillW > 0) {
