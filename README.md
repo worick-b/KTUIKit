@@ -1,11 +1,8 @@
 ## 🥙 *`~Sweet Dreams (Are Made of This)`*
-> **A Sexy UI Model.** Ultra-lightweight, single-header Immediate-Mode GUI library for Windows and Android.
-
-`**ShawarmaUI**` is designed for high performance — native speed, crisp typography, and a **Low RAM Footprint** even on legacy CPUs. It is a hybrid immediate-mode GUI library built from scratch — zero external dependencies, modern C++17 containers.
-
+> **A UI Sexy Model.** Ultra-lightweight & Crisp typography — Immediate-Mode GUI library for Windows and Android with Modern C++17.
 ---
 
-## ✨ Key Features
+## ✨ Features
 
 * **Single-Header & Zero Dependencies:** *`~I've got to break free, I've fallen in love`* — just drop the header into your project and compile.
 * **Hybrid Runtime Backend (Windows):** Dynamically loads **Direct2D + DirectWrite** at runtime via `LoadLibraryW` with zero static DLL imports — automatically falling back to pure **Win32 GDI** in Windows PE, Safe Mode, or legacy drivers (plus live switching via `SwitchBackend()`).
