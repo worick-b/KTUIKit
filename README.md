@@ -1,9 +1,8 @@
-## 🥙 *`~Sweet Dreams (Are Made of This)`*
+### 🥙 *`~Sweet Dreams (Are Made of This)`*
 > **A UI Sexy Model.** Ultra-lightweight & Crisp typography — Immediate-Mode GUI library for Windows and Android with Modern C++17.
 ---
 
 ## ✨ Features
-
 * **Single-Header & Zero Dependencies:** *`~I've got to break free, I've fallen in love`* — just drop the header into your project and compile.
 * **Hybrid Runtime Backend (Windows):** Dynamically loads **Direct2D + DirectWrite** at runtime via `LoadLibraryW` with zero static DLL imports — automatically falling back to pure **Win32 GDI** in Windows PE, Safe Mode, or legacy drivers (plus live switching via `SwitchBackend()`).
 * **Unified Frosted Glass & Living Backdrop:** Smoked-glass panels with specular rim-light borders over an organically drifting ambient orb backdrop — cached at **15 FPS** while keeping UI interactions crisp at **30+ FPS** (Windows & Android).
@@ -13,31 +12,25 @@
 * **Zero-Copy HUD Overlays:** Embed directly into existing `IDXGISwapChain1` (DirectX 11 / ReShade compatible), `ID2D1HwndRenderTarget` (Direct2D), or Android OpenGL ES video pipelines (`BeginHUDFrame`).
 * **Built-in Themes & Auto-Persistence:** Switch entire color schemes in one line (`CrimsonGold` *[Default]*, `CyberPurple`, `VelvetRose`, `LightClean`) with optional automatic Windows Registry persistence (`EnableThemePersistence`) and DWM title-bar sync.
 * **It's**: `A personal project — don't expect a dev master blaster (12" Version)`.
-
 ---
 
 ## 🖥️ Supported Backends
-
 | Platform | Header | Rendering | Details |
 | :--- | :--- | :--- | :--- |
 | **Windows (Hybrid)** | `ShawarmaUI.h` | Direct2D + DirectWrite *(Auto GDI Fallback)* | Runtime `LoadLibraryW` loading with cached `IDWriteTextLayout` & offscreen `ID2D1BitmapRenderTarget` backdrop — falls back seamlessly to pure Win32 GDI on WinPE / Safe Mode with zero extra linker flags. |
 | **Android** | `ShawarmaUI_Android.h` | OpenGL ES 3.0 + NanoVG | Zero Material Design, zero XML bloat, ~30 FPS throttled redraws & `LoadIconFontFromMemory` (`ShawarmaIcons.h`). |
-
 ---
 
 ## 🧩 Included Widgets
-
 | Category | Available Widgets |
 | :--- | :--- |
 | **Layout & Containers** | `Panel` *(RAII, nestable, auto-wrapping title)*, `Child` *(scrollable)*, `Modal` *(RAII)*, `ID` / `PushID` *(RAII)*, `Columns`, `SameLine`, `SameLineRight`, `SameLineWrap` *(auto-wrap)*, `Separator`, `SeparatorText` |
 | **Inputs & Controls** | `Button`, `ButtonRow` *(responsive)*, `ToggleButton`, `IconButton`, `ThemeSwitcherButton`, `Checkbox`, `ToggleSwitch`, `SliderFloat`, `SliderInt`, `InputText`, `InputTextMultiline` *(auto-wrap + scroll)*, `InputTextReadOnly`, `Combo` |
 | **Navigation & Lists** | `TabBar`, `SegmentedControl`, `SelectableRow` |
 | **Feedback & Display** | `Text`, `TextColored`, `TextWrapped` *(cached)*, `Badge`, `KeyValue` *(auto-wrap)*, `ProgressBar`, `Spinner`, `Toast`, `Tooltip` |
-
 ---
 
 ## 🚀 Quick Start & Compilation
-
 <details open>
 <summary><b>Windows — Single-Command MinGW Compilation (D2D + GDI Fallback)</b></summary>
 
@@ -73,11 +66,9 @@ g++ -Os -std=c++17 -Iinclude ShawarmaUI_Demo.cpp -o ShawarmaUI_Demo.exe -lgdi32 
 #include "ShawarmaIcons.h" // Optional vector icon font
 ```
 </details>
-
 ---
 
 ## 🗺️ Roadmap
-
 - [x] Windows Hybrid Direct2D + DirectWrite backend with automatic Win32 GDI runtime fallback & 15 FPS cached backdrop
 - [x] Fluent API, cached word-wrap (`WrapTextCached`), responsive `ButtonRow` / `SameLineWrap`, RAII scopes, and 25+ core widgets (100% C-array free)
 - [x] Zero-copy DXGI SwapChain & D2D HUD overlay mode
