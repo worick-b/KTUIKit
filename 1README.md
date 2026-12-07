@@ -51,3 +51,20 @@ int main() {
 ```
 
 *Para visualizar a documentação completa, lista de tabelas de widgets e comandos de compilação MinGW detalhados, consulte a estrutura integral nos arquivos do repositório.*
+
+
+
+<div align="center">
+  <img src="assets/kira-crest.png" alt="Kira Thorne Crest" width="140" />
+  <h1>KiraUI</h1>
+  <p><em>"Long black hair, blue eyes, tan skin — very few live to tell the tale."</em></p>
+  <p><strong>A UI Sexy Model.</strong> Ultra-lightweight, zero-dependency Immediate-Mode GUI library for Windows & Android with Modern C++17.</p>
+</div>
+
+---
+
+### 🗡️ Who is Kira Thorne?
+**Kira Thorne** is the spirit behind the architecture: **striking on the surface, ruthless under the hood.** 
+
+Just like its namesake, **KiraUI** strips away heavy runtimes, XML bloat, and external dependencies—leaving only pure, sharp Modern C++17. Whether rendering smoked-glass panels via Direct2D/OpenGL ES or silently falling back to pure Win32 GDI in Safe Mode, it strikes fast, leaves zero footprint, and makes your native apps look dangerously good.
+
