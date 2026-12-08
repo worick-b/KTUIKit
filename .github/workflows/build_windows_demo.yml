@@ -24,11 +24,11 @@ jobs:
       - name: Build Hybrid Direct2D & GDI
         shell: cmd
         run: |
-          g++ -Os -pipe -fno-math-errno -fno-trapping-math -fno-rtti -ffunction-sections -fdata-sections -Wall -Wextra -Wno-unused-function -Wno-attributes -Wno-cast-function-type -Wno-ignored-qualifiers -s -std=c++17 -Iinclude examples/windows/ShawarmaUI_Demo.cpp -o ShawarmaUI_Demo.exe -Wl,--gc-sections -lgdi32 -lmsimg32 -ldwmapi -lshell32 -ladvapi32 -mwindows -static
+          g++ -Os -pipe -fno-math-errno -fno-trapping-math -fno-rtti -ffunction-sections -fdata-sections -Wall -Wextra -Wno-unused-function -Wno-attributes -Wno-cast-function-type -Wno-ignored-qualifiers -s -std=c++17 -Iinclude examples/windows/KiraThorneUI_Demo.cpp -o KiraThorneUI_Demo.exe -Wl,--gc-sections -lgdi32 -lmsimg32 -ldwmapi -lshell32 -ladvapi32 -mwindows -static
       - name: Publish Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: latest
           name: Demos (Windows & Android)
           files: |
-            ShawarmaUI_Demo.exe
+            KiraThorneUI_Demo.exe
