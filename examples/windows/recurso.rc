@@ -1,0 +1,8 @@
+#include <windows.h>
+#include "resource.h"
+
+// Ícone principal do executável
+IDI_APP_ICON ICON "converter.ico"
+
+// Arquivo de licença embutido como dados brutos (RCDATA)
+IDR_LICENSES RCDATA "OFL.txt"
