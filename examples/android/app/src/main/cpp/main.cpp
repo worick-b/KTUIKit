@@ -4,7 +4,7 @@
 #define NANOVG_GLES3_IMPLEMENTATION
 #include "nanovg_gl.h"
 #include "KiraThorneUI_Android.h"
-#include "KiraThorneUI_Icons.h"
+#include "KTUI_Icons.h"
 
 #include <algorithm>
 #include <array>
@@ -156,9 +156,9 @@ static void RenderDemoUI() {
             g_ui.ProgressBar(g_opacity, -1, 18, KTUI::Color(0, 0, 0, 0), "Synchronized Progress");
         }
 
-        if (auto p2 = g_ui.Panel("Vector Icons (KiraThorneUI_Icons.h) & Feedback")) {
+        if (auto p2 = g_ui.Panel("Vector Icons (KTUI_Icons.h) & Feedback")) {
             int act = g_ui.ButtonRow({
-                IconLabel(KiraThorneUI_Icons::Play, "Play"),
+                IconLabel(KTUI_Icons::Play, "Play"),
                 IconLabel(KTUI_Icons::Save, "Save"),
                 "Spinner"
             }, 38);
@@ -182,7 +182,7 @@ static void RenderDemoUI() {
     else if (g_currentTab == 1) {
         if (auto p = g_ui.Panel("Dynamic Task List")) {
             g_ui.InputText("inp_new_task", g_newTaskName, "New task description...");
-            if (g_ui.Button(IconLabel(KiraThorneUI_Icons::PlusSquare, "Add Task"), -1, 38) && !g_newTaskName.empty()) {
+            if (g_ui.Button(IconLabel(KTUI_Icons::PlusSquare, "Add Task"), -1, 38) && !g_newTaskName.empty()) {
                 g_tasks.push_back({ g_newTaskName, "New", false });
                 g_newTaskName.clear();
                 g_ui.Toast("Task added!", g_ui.style.success);
@@ -205,7 +205,7 @@ static void RenderDemoUI() {
                     g_ui.Checkbox("Completed##chk", item.done);
                     g_ui.SameLineRight(105);
 
-                    if (g_ui.Button(IconLabel(KiraThorneUI_Icons::Trash2, "Remove##del"), 105, 30,
+                    if (g_ui.Button(IconLabel(KTUI_Icons::Trash2, "Remove##del"), 105, 30,
                                     KTUI::Color(175, 35, 55, 230),
                                     KTUI::Color(215, 45, 70, 250))) {
                         indexToDelete = i;
@@ -226,7 +226,7 @@ static void RenderDemoUI() {
         if (auto pNotes = g_ui.Panel("Multiline Text Editor (Auto Word-Wrap)")) {
             g_ui.InputTextMultiline("editor_notes", g_noteText, -1, 140);
             g_ui.Spacing(4);
-            if (g_ui.Button(IconLabel(KiraThorneUI_Icons::XSquare, "Clear Notes"), -1, 36,
+            if (g_ui.Button(IconLabel(KTUI_Icons::XSquare, "Clear Notes"), -1, 36,
                             g_ui.style.secondaryBtn, g_ui.style.secondaryBtnHover)) {
                 g_noteText.clear();
                 g_ui.Toast("Notes cleared!");
