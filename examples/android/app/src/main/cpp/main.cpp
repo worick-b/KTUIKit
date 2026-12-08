@@ -34,10 +34,10 @@ static int g_height = 0;
 static int g_currentTab = 0;
 static int g_themeIndex = 0;
 static const std::vector<std::string> g_themeNames = {
-    "Crimson Gold (Default)",
+    "Silver Fang (Default)",
     "Cyber Purple",
     "Rose Gold",
-    "Light Clean"
+    "Light Glass"
 };
 
 // Tab 0: Controls & Inputs
@@ -297,7 +297,7 @@ Java_com_KiraThorneUI_demo_MainActivity_nativeInit(JNIEnv* env, jobject thiz, jf
     g_vg = nvgCreateGLES3(NVG_ANTIALIAS | NVG_STENCIL_STROKES);
     g_ui.InitGLES3(g_vg, density);
     g_ui.LoadIconFontFromMemory(KTUI::kIconFontTTF.data(), static_cast<int>(KTUI::kIconFontTTF.size()));
-    g_ui.ApplyTheme(KTUI::Theme::CrimsonGold);
+    g_ui.ApplyTheme(KTUI::Theme::SilverFang);
 
     g_ui.onRequestRedraw = OnRequestRedrawJNI;
     g_ui.onShowKeyboard  = OnShowKeyboardJNI;
