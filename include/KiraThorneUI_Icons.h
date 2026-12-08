@@ -1562,5 +1562,5 @@ namespace KiraThorneUI {
 } // namespace KiraThorneUI
 
 // Aliases curtos para uso rápido nos aplicativos
-namespace KTUIcons = KiraThorneUI_Icons;
+namespace KTUI_Icons = KiraThorneUI_Icons;
 namespace KTUI = KiraThorneUI;
