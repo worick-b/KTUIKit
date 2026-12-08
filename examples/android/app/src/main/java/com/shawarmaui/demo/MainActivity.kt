@@ -1,4 +1,4 @@
-package com.shawarmaui.demo
+package com.kirathorneui.demo
 
 import android.app.Activity
 import android.content.Context
@@ -20,7 +20,7 @@ import javax.microedition.khronos.opengles.GL10
 class MainActivity : Activity() {
     companion object {
         init {
-            System.loadLibrary("shawarmaui_demo")
+            System.loadLibrary("kirathorneui_demo")
         }
     }
 
@@ -31,7 +31,7 @@ class MainActivity : Activity() {
     private external fun nativeTextCommit(text: String)
     private external fun nativeKeySpecial(code: Int)
 
-    private lateinit var glView: ShawarmaGLView
+    private lateinit var glView: KiraThorneUIGLView
 
     @Volatile private var topInset = 0
     @Volatile private var bottomInset = 0
@@ -39,7 +39,7 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        glView = ShawarmaGLView(this)
+        glView = KiraThorneUIGLView(this)
         setContentView(glView)
 
         window.decorView.setOnApplyWindowInsetsListener { view, insets ->
@@ -92,7 +92,7 @@ class MainActivity : Activity() {
         }
     }
 
-    inner class ShawarmaGLView(ctx: Context) : GLSurfaceView(ctx), GLSurfaceView.Renderer {
+    inner class KiraThorneUIGLView(ctx: Context) : GLSurfaceView(ctx), GLSurfaceView.Renderer {
         private val mainHandler = Handler(Looper.getMainLooper())
         private val renderRunnable = Runnable { requestRender() }
 
