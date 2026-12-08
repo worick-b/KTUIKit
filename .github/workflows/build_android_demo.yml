@@ -37,7 +37,7 @@ jobs:
               <uses-feature android:glEsVersion="0x00030000" android:required="true" />
               <application
                   android:allowBackup="false"
-                  android:label="ShawarmaUI Demo"
+                  android:label="KiraThorneUI Demo"
                   android:hardwareAccelerated="true"
                   android:extractNativeLibs="true"
                   android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
@@ -61,11 +61,11 @@ jobs:
         working-directory: examples/android
         run: |
           gradle assembleDebug --no-daemon
-          cp app/build/outputs/apk/debug/app-debug.apk ../../ShawarmaUI_Android.apk
+          cp app/build/outputs/apk/debug/app-debug.apk ../../KiraThorneUI_Android.apk
 
       - name: Publish Release
         uses: softprops/action-gh-release@v3
         with:
           tag_name: latest
           name: Demos (Windows & Android)
-          files: ShawarmaUI_Android.apk
+          files: KiraThorneUI_Android.apk
