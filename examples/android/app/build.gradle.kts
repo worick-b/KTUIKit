@@ -4,11 +4,11 @@ plugins {
 }
 
 android {
-    namespace = "com.shawarmaui.demo"
+    namespace = "com.kirathorneui.demo"
     compileSdk = 34
 
     defaultConfig {
-        applicationId = "com.shawarmaui.demo"
+        applicationId = "com.kirathorneui.demo"
         minSdk = 24
         targetSdk = 34
         versionCode = 1
@@ -48,5 +48,5 @@ android {
 }
 
 dependencies {
-    // Nenhuma dependência de UI externa! 100% ShawarmaUI + OpenGL ES 3.0
+    // Nenhuma dependência de UI externa! 100% kirathorneui + OpenGL ES 3.0
 }
