@@ -60,7 +60,7 @@ int main() {
 
 **Single Build Command (No `-ld2d1` or `-ldwrite` needed):**
 ```bash
-g++ -Os -std=c++17 -Iinclude KiraThorneUI_Demo.cpp -o KiraThorneUI_Demo.exe -lgdi32 -lmsimg32 -ldwmapi -lshell32 -ladvapi32 -mwindows -static -s
+g++ -Os -std=c++17 -Iinclude KiraThorneUI_Demo.cpp -o KiraThorneUI_Demo.exe -lgdi32 -lmsimg32 -ldwmapi -lshell32 -ladvapi32 -lcomctl32 -mwindows -static -s
 ```
 </details>
 
