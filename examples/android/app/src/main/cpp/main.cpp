@@ -3,8 +3,8 @@
 #include "nanovg.h"
 #define NANOVG_GLES3_IMPLEMENTATION
 #include "nanovg_gl.h"
-#include "ShawarmaUI_Android.h"
-#include "ShawarmaIcons.h"
+#include "KiraThorneUI_Android.h"
+#include "KiraThorneUI_Icons.h"
 
 #include <algorithm>
 #include <array>
@@ -21,7 +21,7 @@ struct TaskItem {
 };
 
 static NVGcontext* g_vg = nullptr;
-static ShawarmaUI::Context g_ui;
+static KTUI::Context g_ui;
 static JavaVM* g_jvm = nullptr;
 static jobject g_activityObj = nullptr;
 static jmethodID g_midRequestRender = nullptr;
@@ -60,9 +60,9 @@ static std::vector<TaskItem> g_tasks = {
 static int g_selectedTask = 0;
 static std::string g_newTaskName;
 static std::string g_noteText =
-    "ShawarmaUI Android!\n"
+    "KiraThorneUI Android!\n"
     "Toque aqui para editar textos longos com quebra automatica de linha (WrapTextCached) e barra de rolagem.\n\n"
-    "Caminhos longos tambem quebram naturalmente: /storage/emulated/0/Download/ShawarmaUI/include/ShawarmaUI_Android.h";
+    "Caminhos longos tambem quebram naturalmente: /storage/emulated/0/Download/KiraThorneUI/include/KiraThorneUI_Android.h";
 
 [[nodiscard]] static std::string IconLabel(std::string_view iconUtf8, std::string_view text) {
     std::string out;
@@ -107,7 +107,7 @@ static void RenderDemoUI() {
     g_ui.AlignText().Text("Theme:", true);
     g_ui.SameLine();
     if (g_ui.Combo("theme_selector", g_themeIndex, g_themeNames, 175)) {
-        g_ui.ApplyTheme(static_cast<ShawarmaUI::Theme>(g_themeIndex));
+        g_ui.ApplyTheme(static_cast<KTUI::Theme>(g_themeIndex));
         std::string msg = "Theme: ";
         msg.append(g_themeNames.at(static_cast<size_t>(g_themeIndex)));
         g_ui.Toast(msg);
@@ -153,13 +153,13 @@ static void RenderDemoUI() {
                 g_ui.SliderFloat(g_opacity, 0.10f, 1.0f, -1, 28, opLabel);
             }
 
-            g_ui.ProgressBar(g_opacity, -1, 18, ShawarmaUI::Color(0, 0, 0, 0), "Synchronized Progress");
+            g_ui.ProgressBar(g_opacity, -1, 18, KTUI::Color(0, 0, 0, 0), "Synchronized Progress");
         }
 
-        if (auto p2 = g_ui.Panel("Vector Icons (ShawarmaIcons.h) & Feedback")) {
+        if (auto p2 = g_ui.Panel("Vector Icons (KiraThorneUI_Icons.h) & Feedback")) {
             int act = g_ui.ButtonRow({
-                IconLabel(ShawarmaIcons::Play, "Play"),
-                IconLabel(ShawarmaIcons::Save, "Save"),
+                IconLabel(KiraThorneUI_Icons::Play, "Play"),
+                IconLabel(KTUI_Icons::Save, "Save"),
                 "Spinner"
             }, 38);
             if (act == 0) {
@@ -182,7 +182,7 @@ static void RenderDemoUI() {
     else if (g_currentTab == 1) {
         if (auto p = g_ui.Panel("Dynamic Task List")) {
             g_ui.InputText("inp_new_task", g_newTaskName, "New task description...");
-            if (g_ui.Button(IconLabel(ShawarmaIcons::PlusSquare, "Add Task"), -1, 38) && !g_newTaskName.empty()) {
+            if (g_ui.Button(IconLabel(KiraThorneUI_Icons::PlusSquare, "Add Task"), -1, 38) && !g_newTaskName.empty()) {
                 g_tasks.push_back({ g_newTaskName, "New", false });
                 g_newTaskName.clear();
                 g_ui.Toast("Task added!", g_ui.style.success);
@@ -205,9 +205,9 @@ static void RenderDemoUI() {
                     g_ui.Checkbox("Completed##chk", item.done);
                     g_ui.SameLineRight(105);
 
-                    if (g_ui.Button(IconLabel(ShawarmaIcons::Trash2, "Remove##del"), 105, 30,
-                                    ShawarmaUI::Color(175, 35, 55, 230),
-                                    ShawarmaUI::Color(215, 45, 70, 250))) {
+                    if (g_ui.Button(IconLabel(KiraThorneUI_Icons::Trash2, "Remove##del"), 105, 30,
+                                    KTUI::Color(175, 35, 55, 230),
+                                    KTUI::Color(215, 45, 70, 250))) {
                         indexToDelete = i;
                     }
                     g_ui.Separator();
@@ -226,7 +226,7 @@ static void RenderDemoUI() {
         if (auto pNotes = g_ui.Panel("Multiline Text Editor (Auto Word-Wrap)")) {
             g_ui.InputTextMultiline("editor_notes", g_noteText, -1, 140);
             g_ui.Spacing(4);
-            if (g_ui.Button(IconLabel(ShawarmaIcons::XSquare, "Clear Notes"), -1, 36,
+            if (g_ui.Button(IconLabel(KiraThorneUI_Icons::XSquare, "Clear Notes"), -1, 36,
                             g_ui.style.secondaryBtn, g_ui.style.secondaryBtnHover)) {
                 g_noteText.clear();
                 g_ui.Toast("Notes cleared!");
@@ -238,7 +238,7 @@ static void RenderDemoUI() {
     // TAB 2: LIBRARY INFO & BLOCKING MODAL POPUP
     // =================================================================
     else if (g_currentTab == 2) {
-        if (auto p = g_ui.Panel("ShawarmaUI Android")) {
+        if (auto p = g_ui.Panel("KiraThorneUI Android")) {
             g_ui.KeyValue("Backend", "OpenGL ES 3.0 + NanoVG");
             g_ui.KeyValue("Render Mode", "RENDERMODE_WHEN_DIRTY (0% Idle CPU)");
             g_ui.KeyValue("C++ Standard", "Modern C++17 (Zero C-Arrays)");
@@ -280,7 +280,7 @@ static void RenderDemoUI() {
 extern "C" {
 
 JNIEXPORT void JNICALL
-Java_com_shawarmaui_demo_MainActivity_nativeInit(JNIEnv* env, jobject thiz, jfloat density) {
+Java_com_KiraThorneUI_demo_MainActivity_nativeInit(JNIEnv* env, jobject thiz, jfloat density) {
     env->GetJavaVM(&g_jvm);
     if (g_activityObj) env->DeleteGlobalRef(g_activityObj);
     g_activityObj = env->NewGlobalRef(thiz);
@@ -296,22 +296,22 @@ Java_com_shawarmaui_demo_MainActivity_nativeInit(JNIEnv* env, jobject thiz, jflo
     }
     g_vg = nvgCreateGLES3(NVG_ANTIALIAS | NVG_STENCIL_STROKES);
     g_ui.InitGLES3(g_vg, density);
-    g_ui.LoadIconFontFromMemory(ShawarmaUI::kIconFontTTF.data(), static_cast<int>(ShawarmaUI::kIconFontTTF.size()));
-    g_ui.ApplyTheme(ShawarmaUI::Theme::CrimsonGold);
+    g_ui.LoadIconFontFromMemory(KTUI::kIconFontTTF.data(), static_cast<int>(KTUI::kIconFontTTF.size()));
+    g_ui.ApplyTheme(KTUI::Theme::CrimsonGold);
 
     g_ui.onRequestRedraw = OnRequestRedrawJNI;
     g_ui.onShowKeyboard  = OnShowKeyboardJNI;
 }
 
 JNIEXPORT void JNICALL
-Java_com_shawarmaui_demo_MainActivity_nativeResize(JNIEnv*, jobject, jint w, jint h, jint topInset, jint bottomInset) {
+Java_com_KiraThorneUI_demo_MainActivity_nativeResize(JNIEnv*, jobject, jint w, jint h, jint topInset, jint bottomInset) {
     g_width = w;
     g_height = h;
     g_ui.SetSafeAreaInsets(topInset, bottomInset);
 }
 
 JNIEXPORT jint JNICALL
-Java_com_shawarmaui_demo_MainActivity_nativeRender(JNIEnv*, jobject) {
+Java_com_KiraThorneUI_demo_MainActivity_nativeRender(JNIEnv*, jobject) {
     if (g_width <= 0 || g_height <= 0) return 0;
     g_ui.BeginFrame(g_width, g_height);
     RenderDemoUI();
@@ -320,14 +320,14 @@ Java_com_shawarmaui_demo_MainActivity_nativeRender(JNIEnv*, jobject) {
 }
 
 JNIEXPORT void JNICALL
-Java_com_shawarmaui_demo_MainActivity_nativeTouch(JNIEnv*, jobject, jint action, jint x, jint y) {
+Java_com_KiraThorneUI_demo_MainActivity_nativeTouch(JNIEnv*, jobject, jint action, jint x, jint y) {
     if (action == 0) g_ui.OnTouchDown(x, y);
     else if (action == 1) g_ui.OnTouchUp(x, y);
     else if (action == 2) g_ui.OnTouchMove(x, y);
 }
 
 JNIEXPORT void JNICALL
-Java_com_shawarmaui_demo_MainActivity_nativeTextCommit(JNIEnv* env, jobject, jstring text) {
+Java_com_KiraThorneUI_demo_MainActivity_nativeTextCommit(JNIEnv* env, jobject, jstring text) {
     if (!text) return;
     const char* utf = env->GetStringUTFChars(text, nullptr);
     if (utf) {
@@ -337,7 +337,7 @@ Java_com_shawarmaui_demo_MainActivity_nativeTextCommit(JNIEnv* env, jobject, jst
 }
 
 JNIEXPORT void JNICALL
-Java_com_shawarmaui_demo_MainActivity_nativeKeySpecial(JNIEnv*, jobject, jint code) {
+Java_com_KiraThorneUI_demo_MainActivity_nativeKeySpecial(JNIEnv*, jobject, jint code) {
     if (code == 1) g_ui.OnKeyBackspace();
     else if (code == 2) g_ui.OnKeyEnter();
 }
