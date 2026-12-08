@@ -31,7 +31,7 @@ class MainActivity : Activity() {
     private external fun nativeTextCommit(text: String)
     private external fun nativeKeySpecial(code: Int)
 
-    private lateinit var glView: KiraThorneUIGLView
+    private lateinit var glView: KiraThorneGLView
 
     @Volatile private var topInset = 0
     @Volatile private var bottomInset = 0
@@ -39,7 +39,7 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        glView = KiraThorneUIGLView(this)
+        glView = KiraThorneGLView(this)
         setContentView(glView)
 
         window.decorView.setOnApplyWindowInsetsListener { view, insets ->
@@ -92,7 +92,7 @@ class MainActivity : Activity() {
         }
     }
 
-    inner class KiraThorneUIGLView(ctx: Context) : GLSurfaceView(ctx), GLSurfaceView.Renderer {
+    inner class KiraThorneGLView(ctx: Context) : GLSurfaceView(ctx), GLSurfaceView.Renderer {
         private val mainHandler = Handler(Looper.getMainLooper())
         private val renderRunnable = Runnable { requestRender() }
 
