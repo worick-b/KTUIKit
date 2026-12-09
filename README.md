@@ -1,8 +1,8 @@
 ### *`~Sweet Dreams (Are Made of This)`*
 
-| 🗡️ Who is KiraThorneUI? (`KTUI`) — A UI Sexy Model. |
+| 🗡️ Who is Kira Thorne? — A UI Sexy Model. |
 | :--- |
-| Kira Thorne is the spirit behind the architecture: striking on the surface, ruthless under the hood. |
+| She is the spirit behind the architecture: striking on the surface, ruthless under the hood. |
 | Just like its namesake, she strips away heavy runtimes, XML bloat, and external dependencies—leaving only pure, sharp Modern C++17. Whether the rendering is Windows, Android, Vulkan, it strikes fast, leaves zero footprint, and makes your native apps look dangerously good. |
 
 ## ✨ Features
