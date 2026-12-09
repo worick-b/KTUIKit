@@ -17,7 +17,7 @@
 | **Fluent API & RAII Scopes** | Chain layout modifiers (`ui.SameLineWrap(w)`, `ui.SameLine().AlignText().Text(...)`), nest panels, and isolate dynamic list items with `ctx.ID(...)` or `"Label##id"` suffixes. |
 | **Zero-Copy HUD Overlays** | Embed directly into existing `IDXGISwapChain1` (DirectX 11 / ReShade compatible), `ID2D1HwndRenderTarget` (Direct2D), Vulkan instanced pipelines (`UIInstance`), or Android OpenGL ES video pipelines (`BeginHUDFrame`). |
 | **Built-in Themes & Auto-Persistence** | Switch entire color schemes in one line (`SilverFang` *[Default]*, `CyberPurple`, `VelvetRose`, `LightGlass`) with optional automatic Windows Registry persistence (`EnableThemePersistence`) and DWM title-bar sync. |
-| **Disclaimer** | `A personal project — don't expect a dev master blaster (12" Version)`. |
+| **It's** | `A personal project — don't expect a dev master blaster (12" Version)`. |
 
 ## 🖥️ Supported Backends
 
