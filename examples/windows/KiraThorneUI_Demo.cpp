@@ -1,5 +1,4 @@
 #include "KiraThorneUI.h"
-#include "resource.h"
 
 #include <algorithm>
 #include <cmath>
