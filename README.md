@@ -24,7 +24,7 @@
 | Platform | Header | Rendering | Details |
 | :--- | :--- | :--- | :--- |
 | **Windows (Hybrid)** | `KiraThorneUI.h` | Direct2D + DirectWrite *(Auto GDI Fallback)* | Runtime `LoadLibraryW` loading with cached `IDWriteTextLayout` & offscreen `ID2D1BitmapRenderTarget` backdrop — falls back seamlessly to pure Win32 GDI on WinPE / Safe Mode with zero extra linker flags. |
-| **Android** | `KiraThorneUI_Android.h` | OpenGL ES 3.0 + NanoVG | Zero Material Design, zero XML bloat, ~30 FPS throttled redraws & `LoadIconFontFromMemory` (`KiraThorneIcons.h`). |
+| **Android** | `KiraThorneUI_Android.h` | OpenGL ES 3.0 + NanoVG | Zero Material Design, zero XML bloat, ~30 FPS throttled redraws & `LoadIconFontFromMemory` (`KiraThorneUI_Icons.h`). |
 | **Vulkan (HUD)** | `KiraThorneUI_VK.h` | Vulkan 64-byte Instanced Quads | Zero-overhead overlay draw-list (`UIInstance`) with GDI bitmap font atlas builder (`KiraThorneUI_FontGDI.h`). |
 
 ## 🧩 Included Widgets
@@ -69,7 +69,7 @@ g++ -Os -std=c++17 -Iinclude KiraThorneUI_Demo.cpp -o KiraThorneUI_Demo.exe -lgd
 
 ```cpp
 #include "KiraThorneUI_Android.h"
-#include "KiraThorneIcons.h" // Optional vector icon font (KTIcons::*)
+#include "KiraThorneUI_Icons.h" // Optional vector icon font (KTIcons::*)
 ```
 </details>
 
