@@ -1,4 +1,5 @@
 #include "KiraThorneUI.h"
+#include "resource.h"
 
 #include <algorithm>
 #include <cmath>
@@ -236,11 +237,12 @@ void RenderShowcase(KTUI::Context& ctx) {
     }
 }
 
-int main() {
+int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int) {
     g_ui.ApplyTheme(KTUI::Theme::SilverFang);
     g_ui.EnableThemePersistence(L"KTUIShowcaseHybrid");
 
-    if (!g_ui.Create("KTUI - Hybrid Direct2D + GDI Showcase (C++17)", 640, 580)) {
+    HICON hAppIcon = LoadIconW(GetModuleHandleW(nullptr), MAKEINTRESOURCEW(IDI_APP_ICON));
+    if (!g_ui.Create("KTUI - Hybrid Direct2D + GDI Showcase (C++17)", 640, 580, hAppIcon)) {
         return 1;
     }
 
