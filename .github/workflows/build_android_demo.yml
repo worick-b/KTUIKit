@@ -65,6 +65,12 @@ jobs:
           open("app/src/main/AndroidManifest.xml", "w").write(xml)
           '
 
+      - name: Configurar ProGuard na Demo
+        run: |
+          cp android/proguard-rules.pro examples/android/app/proguard-rules.pro
+          echo "" >> examples/android/app/proguard-rules.pro
+          echo "-keep class com.kirathorneui.demo.** { *; }" >> examples/android/app/proguard-rules.pro
+
       - name: Build and Sign Release APK
         working-directory: examples/android
         run: |
