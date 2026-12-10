@@ -226,7 +226,7 @@ static void RenderDemoUI() {
         if (auto pNotes = g_ui.Panel("Multiline Text Editor (Auto Word-Wrap)")) {
             g_ui.InputTextMultiline("editor_notes", g_noteText, -1, 140);
             g_ui.Spacing(4);
-            if (g_ui.Button(IconLabel(KTUI_Icons::XSquare, "Clear Notes"), -1, 36,
+            if (g_ui.Button(IconLabel(KTUI_Icons::SquareLetterX, "Clear Notes"), -1, 36,
                             g_ui.style.secondaryBtn, g_ui.style.secondaryBtnHover)) {
                 g_noteText.clear();
                 g_ui.Toast("Notes cleared!");
