@@ -66,7 +66,7 @@ struct Color {
         return (static_cast<uint32_t>(a) << 24) |
                (static_cast<uint32_t>(SrgbToLinearByte(b)) << 16) |
                (static_cast<uint32_t>(SrgbToLinearByte(g)) << 8)  |
-               (static_cast<uint32_t>(SrgbToLinearByte(r));
+               (static_cast<uint32_t>(SrgbToLinearByte(r)));
     }
 
     [[nodiscard]] static Color Lerp(Color a, Color b, float t) noexcept {
