@@ -1,18 +1,18 @@
 cmake_minimum_required(VERSION 3.22.1)
-project(lucidebrowser LANGUAGES C CXX)
+project(LucideIconBrowser LANGUAGES C CXX)
 
 set(KTUI_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../..")
 
 if(ANDROID)
     add_library(
-        lucidebrowser
+        LucideIconBrowser
         SHARED
         android/app/src/main/cpp/main_android.cpp
         "${KTUI_ROOT}/third_party/nanovg/nanovg.c"
     )
 
     target_include_directories(
-        lucidebrowser
+        
         PRIVATE
             "${CMAKE_CURRENT_SOURCE_DIR}/android/app/src/main/cpp"
             "${KTUI_ROOT}/include"
@@ -21,14 +21,14 @@ if(ANDROID)
     )
 
     target_compile_options(
-        lucidebrowser
+        LucideIconBrowser
         PRIVATE
             $<$<COMPILE_LANGUAGE:CXX>:-Wall -Wextra -Wno-unused-function -Wno-attributes -Wno-cast-function-type -Wno-ignored-qualifiers>
             $<$<CONFIG:Release>:-Os -flto=thin -ffunction-sections -fdata-sections -fno-math-errno -fno-trapping-math>
     )
 
     target_link_options(
-        lucidebrowser
+        LucideIconBrowser
         PRIVATE
             -Wl,-z,max-page-size=16384
             $<$<CONFIG:Release>:-flto=thin -Wl,--gc-sections -Wl,--strip-all>
@@ -40,7 +40,7 @@ if(ANDROID)
     find_library(egl-lib EGL REQUIRED)
 
     target_link_libraries(
-        lucidebrowser
+        LucideIconBrowser
         PRIVATE
             ${log-lib}
             ${android-lib}
