@@ -2,43 +2,42 @@
 
 | 🗡️ Who is Kira Thorne? — A UI Sexy Model. |
 | :--- |
-| She is the spirit behind the architecture: striking on the surface, ruthless under the hood. |
-| Just like its namesake, she strips away heavy runtimes, XML bloat, and external dependencies—leaving only pure, sharp Modern C++17. Whether the rendering is Windows, Android, Vulkan, it strikes fast, leaves zero footprint, and makes your native apps look dangerously good. |
+| Striking on the surface, ruthless under the hood. Strips away heavy runtimes, XML bloat, and external dependencies — leaving pure, sharp **Modern C++17** for Windows, Android, and Vulkan. |
 
 ## ✨ Features
 
-| Feature | Description |
+| Feature | What it does |
 | :--- | :--- |
-| **Single-Header & Zero Dependencies** | *`~I've got to break free, I've fallen in love`* — just drop the header into your project and compile. |
-| **Hybrid Runtime Backend (Windows)** | Dynamically loads **Direct2D + DirectWrite** at runtime via `LoadLibraryW` with zero static DLL imports — automatically falling back to pure **Win32 GDI** in Windows PE, Safe Mode, or legacy drivers (plus live switching via `SwitchBackend()`). |
-| **Unified Frosted Glass & Living Backdrop** | Smoked-glass panels with specular rim-light borders over an organically drifting ambient orb backdrop — cached at **15 FPS** while keeping UI interactions crisp at **30+ FPS** (Windows & Android). |
-| **Cached Word-Wrap & Responsive Layouts** | Automatic text wrapping (`WrapTextCached`) across `TextWrapped`, `InputTextMultiline`, `KeyValue`, and `Panel` headers, paired with `ButtonRow` and `SameLineWrap` for adaptive portrait/landscape layouts. |
-| **3D Vertical Gradients** | Subtle top-to-bottom lighting gradients and specular edge highlights on active buttons, tabs, and segmented controls. |
-| **Fluent API & RAII Scopes** | Chain layout modifiers (`ui.SameLineWrap(w)`, `ui.SameLine().AlignText().Text(...)`), nest panels, and isolate dynamic list items with `ctx.ID(...)` or `"Label##id"` suffixes. |
-| **Zero-Copy HUD Overlays** | Embed directly into existing `IDXGISwapChain1` (DirectX 11 / ReShade compatible), `ID2D1HwndRenderTarget` (Direct2D), Vulkan instanced pipelines (`UIInstance`), or Android OpenGL ES video pipelines (`BeginHUDFrame`). |
-| **Built-in Themes & Auto-Persistence** | Switch entire color schemes in one line (`SilverFang` *[Default]*, `CyberPurple`, `VelvetRose`, `LightGlass`) with optional automatic Windows Registry persistence (`EnableThemePersistence`) and DWM title-bar sync. |
-| **It's** | `A personal project — don't expect a dev master blaster (12" Version)`. |
+| **Single-Header** | *`~I've got to break free, I've fallen in love`* — drop the header in and compile with zero external dependencies. |
+| **Hybrid Windows Backend** | Dynamically loads **Direct2D + DirectWrite** at runtime with automatic **Win32 GDI** fallback for WinPE, Safe Mode, and legacy drivers (`SwitchBackend()`). |
+| **Frosted Glass & Backdrop** | Smoked-glass panels with specular rim-light borders over an animated ambient backdrop (cached at **15 FPS**, crisp **30+ FPS** UI). |
+| **Responsive Layouts** | Cached word-wrap (`WrapTextCached`) across text/inputs plus `ButtonRow` and `SameLineWrap` for adaptive portrait/landscape UIs. |
+| **3D Gradients & Fluent API** | Vertical lighting gradients, chained modifiers (`ui.SameLine().Text(...)`), nestable RAII panels, and `ctx.ID(...)` scoping. |
+| **Zero-Copy HUD Overlays** | Embeds directly into `IDXGISwapChain1` (DX11/ReShade), Direct2D, Vulkan instanced pipelines, or Android OpenGL ES video frames. |
+| **Themes & Persistence** | One-line switching (`SilverFang`, `CyberPurple`, `VelvetRose`, `LightGlass`) with optional Registry saving and DWM title-bar sync. |
+| **Disclaimer** | `A personal project, don't expect a dev master blaster (12" Version)`. |
 
-## 🖥️ Supported Backends
+## 🖥️ Backends
 
-| Platform | Header | Rendering | Details |
+| Platform | Header | Rendering | Highlights |
 | :--- | :--- | :--- | :--- |
-| **Windows (Hybrid)** | `KiraThorneUI.h` | Direct2D + DirectWrite *(Auto GDI Fallback)* | Runtime `LoadLibraryW` loading with cached `IDWriteTextLayout` & offscreen `ID2D1BitmapRenderTarget` backdrop — falls back seamlessly to pure Win32 GDI on WinPE / Safe Mode with zero extra linker flags. |
-| **Android** | `KiraThorneUI_Android.h` | OpenGL ES 3.0 + NanoVG | Zero Material Design, zero XML bloat, ~30 FPS throttled redraws & `LoadIconFontFromMemory` (`KiraThorneUI_Icons.h`). |
-| **Vulkan (HUD)** | `KiraThorneUI_VK.h` | Vulkan 64-byte Instanced Quads | Zero-overhead overlay draw-list (`UIInstance`) with GDI bitmap font atlas builder (`KiraThorneUI_FontGDI.h`). |
+| **Windows** | `KiraThorneUI.h` | Direct2D + DirectWrite *(GDI Fallback)* | Runtime `LoadLibraryW` loading with cached text/backdrop — zero extra linker flags, runs anywhere. |
+| **Android** | `KiraThorneUI_Android.h` | OpenGL ES 3.0 + NanoVG | No Material Design or XML bloat, ~30 FPS throttled redraws, and memory icon fonts (`KiraThorneUI_Icons.h`). |
+| **Vulkan** | `KiraThorneUI_VK.h` | 64-byte Instanced Quads | Zero-overhead overlay draw-list (`UIInstance`) with GDI bitmap font atlas (`KiraThorneUI_FontGDI.h`). |
 
-## 🧩 Included Widgets
+## 🧩 Widgets
 
-| Category | Available Widgets |
+| Category | Included |
 | :--- | :--- |
-| **Layout & Containers** | `Panel` *(RAII, nestable, auto-wrapping title)*, `Child` *(scrollable)*, `Modal` *(RAII)*, `ID` / `PushID` *(RAII)*, `Columns`, `SameLine`, `SameLineRight`, `SameLineWrap` *(auto-wrap)*, `Separator`, `SeparatorText` |
-| **Inputs & Controls** | `Button`, `ButtonRow` *(responsive)*, `ToggleButton`, `IconButton`, `ThemeSwitcherButton`, `Checkbox`, `ToggleSwitch`, `SliderFloat`, `SliderInt`, `InputText`, `InputTextMultiline` *(auto-wrap + scroll)*, `InputTextReadOnly`, `Combo` |
-| **Navigation & Lists** | `TabBar`, `SegmentedControl`, `SelectableRow` |
-| **Feedback & Display** | `Text`, `TextColored`, `TextWrapped` *(cached)*, `Badge`, `KeyValue` *(auto-wrap)*, `ProgressBar`, `Spinner`, `Toast`, `Tooltip` |
+| **Layout** | `Panel` *(RAII, nestable)*, `Child` *(scroll)*, `Modal` *(RAII)*, `ID` / `PushID`, `Columns`, `SameLine`, `SameLineRight`, `SameLineWrap`, `Separator`, `SeparatorText` |
+| **Inputs** | `Button`, `ButtonRow`, `ToggleButton`, `IconButton`, `ThemeSwitcherButton`, `Checkbox`, `ToggleSwitch`, `SliderFloat`, `SliderInt`, `InputText`, `InputTextMultiline`, `InputTextReadOnly`, `Combo` |
+| **Navigation** | `TabBar`, `SegmentedControl`, `SelectableRow` |
+| **Display** | `Text`, `TextColored`, `TextWrapped`, `Badge`, `KeyValue`, `ProgressBar`, `Spinner`, `Toast`, `Tooltip` |
 
-## 🚀 Quick Start & Compilation
+## 🚀 Quick Start
+
 <details open>
-<summary><b>Windows — Single-Command MinGW Compilation (D2D + GDI Fallback)</b></summary>
+<summary><b>Windows — Single-Command MinGW Build (D2D + GDI Fallback)</b></summary>
 
 ```cpp
 #include "KiraThorneUI.h"
@@ -58,14 +57,13 @@ int main() {
 }
 ```
 
-**Single Build Command (No `-ld2d1` or `-ldwrite` needed):**
 ```bash
 g++ -Os -std=c++17 -Iinclude KiraThorneUI_Demo.cpp -o KiraThorneUI_Demo.exe -lgdi32 -lmsimg32 -ldwmapi -lshell32 -ladvapi32 -lcomctl32 -mwindows -static -s
 ```
 </details>
 
 <details>
-<summary><b>Android — OpenGL ES 3.0 + NanoVG Header Example</b></summary>
+<summary><b>Android — OpenGL ES 3.0 + NanoVG</b></summary>
 
 ```cpp
 #include "KiraThorneUI_Android.h"
@@ -74,7 +72,7 @@ g++ -Os -std=c++17 -Iinclude KiraThorneUI_Demo.cpp -o KiraThorneUI_Demo.exe -lgd
 </details>
 
 <details>
-<summary><b>Vulkan — Instanced HUD Overlay Example</b></summary>
+<summary><b>Vulkan — Instanced HUD Overlay</b></summary>
 
 ```cpp
 #include "KiraThorneUI_VK.h"
@@ -83,10 +81,10 @@ g++ -Os -std=c++17 -Iinclude KiraThorneUI_Demo.cpp -o KiraThorneUI_Demo.exe -lgd
 </details>
 
 ## 🗺️ Roadmap
-- [x] Windows Hybrid Direct2D + DirectWrite backend with automatic Win32 GDI runtime fallback & 15 FPS cached backdrop
-- [x] Fluent API, cached word-wrap (`WrapTextCached`), responsive `ButtonRow` / `SameLineWrap`, RAII scopes, and 25+ core widgets (100% C-array free)
+- [x] Windows Hybrid Direct2D + DirectWrite backend with Win32 GDI fallback & 15 FPS cached backdrop
+- [x] Fluent API, cached word-wrap, responsive layouts, RAII scopes & 25+ core widgets
 - [x] Zero-copy DXGI SwapChain & D2D HUD overlay mode
-- [x] Android Backend powered by OpenGL ES 3.0 + NanoVG (`stb_truetype` & `stb_image`)
-- [x] Vulkan Instanced HUD overlay backend (`KiraThorneUI_VK.h`)
-- [x] Unified themes (`SilverFang`, `CyberPurple`, `VelvetRose`, `LightGlass`) with Windows Registry persistence & DWM title-bar sync
+- [x] Android backend (OpenGL ES 3.0 + NanoVG)
+- [x] Vulkan instanced HUD overlay backend (`KiraThorneUI_VK.h`)
+- [x] Unified themes with Windows Registry persistence & DWM title-bar sync
 - [ ] Screenshot gallery & theme showcase
