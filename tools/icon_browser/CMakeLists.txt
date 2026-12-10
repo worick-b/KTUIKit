@@ -12,7 +12,7 @@ if(ANDROID)
     )
 
     target_include_directories(
-        
+        LucideIconBrowser
         PRIVATE
             "${CMAKE_CURRENT_SOURCE_DIR}/android/app/src/main/cpp"
             "${KTUI_ROOT}/include"
