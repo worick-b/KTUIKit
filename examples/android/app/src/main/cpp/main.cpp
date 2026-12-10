@@ -7,12 +7,16 @@
 #include "KiraThorneUI_Icons.h"
 
 #include <algorithm>
-#include <array>
 #include <cmath>
+#include <cstddef>
 #include <string>
 #include <string_view>
-#include <utility>
 #include <vector>
+
+namespace {
+
+enum class TouchAction : jint { Down = 0, Up = 1, Move = 2 };
+enum class SpecialKey : jint { Backspace = 1, Enter = 2 };
 
 struct TaskItem {
     std::string title;
@@ -20,51 +24,51 @@ struct TaskItem {
     bool done = false;
 };
 
-static NVGcontext* g_vg = nullptr;
-static KTUI::Context g_ui;
-static JavaVM* g_jvm = nullptr;
-static jobject g_activityObj = nullptr;
-static jmethodID g_midRequestRender = nullptr;
-static jmethodID g_midShowKeyboard = nullptr;
+struct DemoState {
+    NVGcontext* vg = nullptr;
+    KTUI::Context ui{};
+    JavaVM* jvm = nullptr;
+    jobject activityObj = nullptr;
+    jmethodID midRequestRender = nullptr;
+    jmethodID midShowKeyboard = nullptr;
+    int width = 0;
+    int height = 0;
 
-static int g_width = 0;
-static int g_height = 0;
+    int currentTab = 0;
+    int themeIndex = 0;
+    std::vector<std::string> themeNames{
+        "Silver Fang (Default)",
+        "Cyber Purple",
+        "Rose Gold",
+        "Light Glass"
+    };
 
-// Showcase State
-static int g_currentTab = 0;
-static int g_themeIndex = 0;
-static const std::vector<std::string> g_themeNames = {
-    "Silver Fang (Default)",
-    "Cyber Purple",
-    "Rose Gold",
-    "Light Glass"
+    std::string username = "Thunderstruck";
+    std::string password = "123456";
+    bool gpuAccel = true;
+    bool autoSave = false;
+    int targetFps = 60;
+    float opacity = 0.85f;
+    int qualityMode = 1;
+    bool showSpinner = false;
+
+    std::vector<TaskItem> tasks{
+        {"Frosted glass & 15 FPS cached backdrop", "GLES3", true},
+        {"Load embedded TTF vector icon font", "Icons", true},
+        {"Cached word-wrap & multiline text box", "Android", true},
+        {"Publish automated APK workflow", "CI/CD", false}
+    };
+    int selectedTask = 0;
+    std::string newTaskName{};
+    std::string noteText =
+        "KiraThorneUI Android!\n"
+        "Toque aqui para editar textos longos com quebra automatica de linha (WrapTextCached) e barra de rolagem.\n\n"
+        "Caminhos longos tambem quebram naturalmente: /storage/emulated/0/Download/KiraThorneUI/include/KiraThorneUI_Android.h";
 };
 
-// Tab 0: Controls & Inputs
-static std::string g_username = "Thunderstruck";
-static std::string g_password = "123456";
-static bool g_gpuAccel = true;
-static bool g_autoSave = false;
-static int g_targetFps = 60;
-static float g_opacity = 0.85f;
-static int g_qualityMode = 1;
-static bool g_showSpinner = false;
+DemoState g_demo{};
 
-// Tab 1: Dynamic Lists & Multiline Editor
-static std::vector<TaskItem> g_tasks = {
-    { "Frosted glass & 15 FPS cached backdrop", "GLES3", true },
-    { "Load embedded TTF vector icon font", "Icons", true },
-    { "Cached word-wrap & multiline text box", "Android", true },
-    { "Publish automated APK workflow", "CI/CD", false }
-};
-static int g_selectedTask = 0;
-static std::string g_newTaskName;
-static std::string g_noteText =
-    "KiraThorneUI Android!\n"
-    "Toque aqui para editar textos longos com quebra automatica de linha (WrapTextCached) e barra de rolagem.\n\n"
-    "Caminhos longos tambem quebram naturalmente: /storage/emulated/0/Download/KiraThorneUI/include/KiraThorneUI_Android.h";
-
-[[nodiscard]] static std::string IconLabel(std::string_view iconUtf8, std::string_view text) {
+[[nodiscard]] std::string IconLabel(std::string_view iconUtf8, std::string_view text) {
     std::string out;
     out.reserve(iconUtf8.size() + 2 + text.size());
     out.append(iconUtf8);
@@ -73,274 +77,310 @@ static std::string g_noteText =
     return out;
 }
 
-template<typename Fn>
-static void WithJNIEnv(Fn&& fn) {
-    if (!g_jvm || !g_activityObj) return;
+void ClearPendingJniException(JNIEnv* env) {
+    if (env && env->ExceptionCheck()) {
+        env->ExceptionClear();
+    }
+}
+
+template <typename Fn>
+void WithJNIEnv(Fn&& fn) {
+    if (!g_demo.jvm || !g_demo.activityObj) {
+        return;
+    }
     JNIEnv* env = nullptr;
     bool attached = false;
-    if (g_jvm->GetEnv(reinterpret_cast<void**>(&env), JNI_VERSION_1_6) != JNI_OK) {
-        if (g_jvm->AttachCurrentThread(&env, nullptr) != JNI_OK) return;
+    void* rawEnv = nullptr;
+
+    if (g_demo.jvm->GetEnv(&rawEnv, JNI_VERSION_1_6) != JNI_OK) {
+        if (g_demo.jvm->AttachCurrentThread(&env, nullptr) != JNI_OK) {
+            return;
+        }
         attached = true;
-    }
-    fn(env);
-    if (attached) g_jvm->DetachCurrentThread();
-}
-
-static void OnRequestRedrawJNI() {
-    if (!g_midRequestRender) return;
-    WithJNIEnv([](JNIEnv* env) {
-        env->CallVoidMethod(g_activityObj, g_midRequestRender);
-    });
-}
-
-static void OnShowKeyboardJNI(bool show) {
-    if (!g_midShowKeyboard) return;
-    WithJNIEnv([show](JNIEnv* env) {
-        env->CallVoidMethod(g_activityObj, g_midShowKeyboard, static_cast<jboolean>(show));
-    });
-}
-
-static void RenderDemoUI() {
-    g_themeIndex = static_cast<int>(g_ui.currentTheme);
-
-    // Header: Theme Combo + Responsive Badge
-    g_ui.AlignText().Text("Theme:", true);
-    g_ui.SameLine();
-    if (g_ui.Combo("theme_selector", g_themeIndex, g_themeNames, 175)) {
-        g_ui.ApplyTheme(static_cast<KTUI::Theme>(g_themeIndex));
-        std::string msg = "Theme: ";
-        msg.append(g_themeNames.at(static_cast<size_t>(g_themeIndex)));
-        g_ui.Toast(msg);
-    }
-
-    bool isLandscape = g_ui.GetClientWidth() > g_ui.GetClientHeight();
-    if (isLandscape) {
-        g_ui.SameLineRight(125);
     } else {
-        g_ui.SameLineWrap(125);
-    }
-    g_ui.Badge("C++17 • GLES3", g_ui.style.accent);
-
-    g_ui.Spacing(isLandscape ? 12 : 6);
-    g_ui.TabBar(g_currentTab, { "Controls", "Lists & Notes", "About & Modal" });
-    g_ui.Spacing(8);
-
-    // =================================================================
-    // TAB 0: TOUCH CONTROLS, SLIDERS, INPUTS & VECTOR ICONS
-    // =================================================================
-    if (g_currentTab == 0) {
-        if (auto p = g_ui.Panel("General & Video Settings")) {
-            g_ui.Text("User Profile", true);
-            g_ui.InputText("inp_user", g_username, "Enter username...");
-            g_ui.Tooltip("Hold finger for 450ms to view tooltips!");
-
-            g_ui.InputText("inp_pass", g_password, "Password...", -1, true);
-
-            g_ui.Spacing(4);
-            g_ui.ToggleSwitch("AMediaCodec Hardware Accel (GPU)", g_gpuAccel);
-            g_ui.Checkbox("Auto-save session state", g_autoSave);
-
-            g_ui.Spacing(4);
-            g_ui.SegmentedControl(g_qualityMode, { "Low", "Medium", "High" });
-
-            g_ui.SeparatorText("Fine Tuning");
-            {
-                auto dis = g_ui.Disabled(!g_gpuAccel);
-                g_ui.SliderInt(g_targetFps, 24, 120, -1, 28, " FPS");
-
-                int pct = static_cast<int>(std::round(g_opacity * 100.0f));
-                std::string opLabel = "Glass Opacity: " + std::to_string(pct) + "%";
-                g_ui.SliderFloat(g_opacity, 0.10f, 1.0f, -1, 28, opLabel);
-            }
-
-            g_ui.ProgressBar(g_opacity, -1, 18, KTUI::Color(0, 0, 0, 0), "Synchronized Progress");
-        }
-
-        if (auto p2 = g_ui.Panel("Vector Icons (KTUI_Icons.h) & Feedback")) {
-            int act = g_ui.ButtonRow({
-                IconLabel(KTUI_Icons::Play, "Play"),
-                IconLabel(KTUI_Icons::Save, "Save"),
-                "Spinner"
-            }, 38);
-            if (act == 0) {
-                g_ui.Toast("Playback started!", g_ui.style.success);
-            } else if (act == 1) {
-                g_ui.Toast("Settings saved!", g_ui.style.warning);
-            } else if (act == 2) {
-                g_showSpinner = !g_showSpinner;
-            }
-            if (g_showSpinner) {
-                g_ui.Spacing(4);
-                g_ui.Spinner(28);
-            }
-        }
+        env = static_cast<JNIEnv*>(rawEnv);
     }
 
-    // =================================================================
-    // TAB 1: DYNAMIC LISTS (PushID) & MULTILINE EDITOR
-    // =================================================================
-    else if (g_currentTab == 1) {
-        if (auto p = g_ui.Panel("Dynamic Task List")) {
-            g_ui.InputText("inp_new_task", g_newTaskName, "New task description...");
-            if (g_ui.Button(IconLabel(KTUI_Icons::PlusSquare, "Add Task"), -1, 38) && !g_newTaskName.empty()) {
-                g_tasks.push_back({ g_newTaskName, "New", false });
-                g_newTaskName.clear();
-                g_ui.Toast("Task added!", g_ui.style.success);
-            }
+    if (env) {
+        fn(env);
+        ClearPendingJniException(env);
+    }
+    if (attached) {
+        g_demo.jvm->DetachCurrentThread();
+    }
+}
 
-            g_ui.SeparatorText("Scrollable Child Container");
+struct RequestRedrawCall {
+    void operator()(JNIEnv* env) const {
+        env->CallVoidMethod(g_demo.activityObj, g_demo.midRequestRender);
+    }
+};
 
-            if (auto child = g_ui.Child("task_list", -1, 220, true)) {
-                int indexToDelete = -1;
+struct ShowKeyboardCall {
+    bool show = false;
+    void operator()(JNIEnv* env) const {
+        env->CallVoidMethod(g_demo.activityObj, g_demo.midShowKeyboard, static_cast<jboolean>(show));
+    }
+};
 
-                for (int i = 0; i < static_cast<int>(g_tasks.size()); ++i) {
-                    auto scopeId = g_ui.ID(i);
-                    TaskItem& item = g_tasks.at(static_cast<size_t>(i));
+void OnRequestRedrawJNI() {
+    if (g_demo.midRequestRender) {
+        WithJNIEnv(RequestRedrawCall{});
+    }
+}
 
-                    std::string statusTag = item.done ? "(Done)" : ("(" + item.tag + ")");
-                    if (g_ui.SelectableRow(item.title, statusTag, g_selectedTask == i, 44)) {
-                        g_selectedTask = i;
-                    }
+void OnShowKeyboardJNI(bool show) {
+    if (g_demo.midShowKeyboard) {
+        WithJNIEnv(ShowKeyboardCall{show});
+    }
+}
 
-                    g_ui.Checkbox("Completed##chk", item.done);
-                    g_ui.SameLineRight(105);
+void ReleaseNativeResources(JNIEnv* env) {
+    if (g_demo.vg) {
+        nvgDeleteGLES3(g_demo.vg);
+        g_demo.vg = nullptr;
+    }
+    if (env && g_demo.activityObj) {
+        env->DeleteGlobalRef(g_demo.activityObj);
+        g_demo.activityObj = nullptr;
+    }
+    g_demo.midRequestRender = nullptr;
+    g_demo.midShowKeyboard = nullptr;
+}
 
-                    if (g_ui.Button(IconLabel(KTUI_Icons::Trash2, "Remove##del"), 105, 30,
-                                    KTUI::Color(175, 35, 55, 230),
-                                    KTUI::Color(215, 45, 70, 250))) {
-                        indexToDelete = i;
-                    }
-                    g_ui.Separator();
-                }
+void RenderControlsTab() {
+    if (auto p = g_demo.ui.Panel("General & Video Settings")) {
+        g_demo.ui.Text("User Profile", true);
+        g_demo.ui.InputText("inp_user", g_demo.username, "Enter username...");
+        g_demo.ui.Tooltip("Hold finger for 450ms to view tooltips!");
+        g_demo.ui.InputText("inp_pass", g_demo.password, "Password...", -1, true);
 
-                if (indexToDelete >= 0) {
-                    g_tasks.erase(g_tasks.begin() + indexToDelete);
-                    if (g_selectedTask >= static_cast<int>(g_tasks.size())) {
-                        g_selectedTask = std::max(0, static_cast<int>(g_tasks.size()) - 1);
-                    }
-                    g_ui.Toast("Task removed.");
-                }
-            }
+        g_demo.ui.Spacing(4);
+        g_demo.ui.ToggleSwitch("AMediaCodec Hardware Accel (GPU)", g_demo.gpuAccel);
+        g_demo.ui.Checkbox("Auto-save session state", g_demo.autoSave);
+        g_demo.ui.Spacing(4);
+        g_demo.ui.SegmentedControl(g_demo.qualityMode, {"Low", "Medium", "High"});
+
+        g_demo.ui.SeparatorText("Fine Tuning");
+        {
+            auto dis = g_demo.ui.Disabled(!g_demo.gpuAccel);
+            g_demo.ui.SliderInt(g_demo.targetFps, 24, 120, -1, 28, " FPS");
+            const int pct = static_cast<int>(std::round(g_demo.opacity * 100.0f));
+            g_demo.ui.SliderFloat(g_demo.opacity, 0.10f, 1.0f, -1, 28, "Glass Opacity: " + std::to_string(pct) + "%");
         }
-
-        if (auto pNotes = g_ui.Panel("Multiline Text Editor (Auto Word-Wrap)")) {
-            g_ui.InputTextMultiline("editor_notes", g_noteText, -1, 140);
-            g_ui.Spacing(4);
-            if (g_ui.Button(IconLabel(KTUI_Icons::SquareLetterX, "Clear Notes"), -1, 36,
-                            g_ui.style.secondaryBtn, g_ui.style.secondaryBtnHover)) {
-                g_noteText.clear();
-                g_ui.Toast("Notes cleared!");
-            }
-        }
+        g_demo.ui.ProgressBar(g_demo.opacity, -1, 18, KTUI::Color(0, 0, 0, 0), "Synchronized Progress");
     }
 
-    // =================================================================
-    // TAB 2: LIBRARY INFO & BLOCKING MODAL POPUP
-    // =================================================================
-    else if (g_currentTab == 2) {
-        if (auto p = g_ui.Panel("KiraThorneUI Android")) {
-            g_ui.KeyValue("Backend", "OpenGL ES 3.0 + NanoVG");
-            g_ui.KeyValue("Render Mode", "RENDERMODE_WHEN_DIRTY (0% Idle CPU)");
-            g_ui.KeyValue("C++ Standard", "Modern C++17 (Zero C-Arrays)");
+    if (auto p2 = g_demo.ui.Panel("Vector Icons (KTUI_Icons.h) & Feedback")) {
+        const int act = g_demo.ui.ButtonRow({
+            IconLabel(KTUI_Icons::Play, "Play"),
+            IconLabel(KTUI_Icons::Save, "Save"),
+            "Spinner"
+        }, 38);
+        if (act == 0) g_demo.ui.Toast("Playback started!", g_demo.ui.style.success);
+        else if (act == 1) g_demo.ui.Toast("Settings saved!", g_demo.ui.style.warning);
+        else if (act == 2) g_demo.showSpinner = !g_demo.showSpinner;
 
-            g_ui.Spacing(4);
-            g_ui.TextWrapped("Biblioteca C++17 header-only com quebra automatica em cache (WrapTextCached), "
-                             "controles responsivos ao toque e renderizacao OpenGL ES 3.0 + NanoVG.",
-                             g_ui.style.textDim);
-
-            g_ui.Spacing(6);
-            g_ui.Badge("Header-Only • Touch Ready", g_ui.style.success);
-
-            g_ui.Spacing(8);
-            if (g_ui.Button("Open Modal Dialog", -1, 40)) {
-                g_ui.OpenPopup("confirm_modal");
-            }
-        }
-    }
-
-    // =================================================================
-    // MODAL POPUP (Rendered on top of the entire UI)
-    // =================================================================
-    if (auto m = g_ui.Modal("confirm_modal", 330, 175)) {
-        g_ui.Text("Confirm Action", true);
-        g_ui.Spacing(4);
-        g_ui.TextWrapped("This modal blocks touch events behind it.", g_ui.style.textDim);
-        g_ui.Spacing(8);
-
-        int mAct = g_ui.ButtonRow({ "Confirm", "Cancel" }, 38);
-        if (mAct == 0) {
-            g_ui.Toast("Confirmed!", g_ui.style.success);
-            g_ui.CloseCurrentPopup();
-        } else if (mAct == 1) {
-            g_ui.CloseCurrentPopup();
+        if (g_demo.showSpinner) {
+            g_demo.ui.Spacing(4);
+            g_demo.ui.Spinner(28);
         }
     }
 }
+
+void RenderListsAndNotesTab() {
+    if (auto p = g_demo.ui.Panel("Dynamic Task List")) {
+        g_demo.ui.InputText("inp_new_task", g_demo.newTaskName, "New task description...");
+        if (g_demo.ui.Button(IconLabel(KTUI_Icons::PlusSquare, "Add Task"), -1, 38) && !g_demo.newTaskName.empty()) {
+            g_demo.tasks.push_back({g_demo.newTaskName, "New", false});
+            g_demo.newTaskName.clear();
+            g_demo.ui.Toast("Task added!", g_demo.ui.style.success);
+        }
+
+        g_demo.ui.SeparatorText("Scrollable Child Container");
+        if (auto child = g_demo.ui.Child("task_list", -1, 220, true)) {
+            int indexToDelete = -1;
+            const int taskCount = static_cast<int>(g_demo.tasks.size());
+
+            for (int i = 0; i < taskCount; ++i) {
+                auto scopeId = g_demo.ui.ID(i);
+                TaskItem& item = *(g_demo.tasks.begin() + i);
+
+                std::string statusTag = item.done ? "(Done)" : ("(" + item.tag + ")");
+                if (g_demo.ui.SelectableRow(item.title, statusTag, g_demo.selectedTask == i, 44)) {
+                    g_demo.selectedTask = i;
+                }
+
+                g_demo.ui.Checkbox("Completed##chk", item.done);
+                g_demo.ui.SameLineRight(105);
+
+                if (g_demo.ui.Button(IconLabel(KTUI_Icons::Trash2, "Remove##del"), 105, 30,
+                                KTUI::Color(175, 35, 55, 230),
+                                KTUI::Color(215, 45, 70, 250))) {
+                    indexToDelete = i;
+                }
+                g_demo.ui.Separator();
+            }
+
+            if (indexToDelete >= 0) {
+                g_demo.tasks.erase(g_demo.tasks.begin() + indexToDelete);
+                if (g_demo.selectedTask >= static_cast<int>(g_demo.tasks.size())) {
+                    g_demo.selectedTask = std::max(0, static_cast<int>(g_demo.tasks.size()) - 1);
+                }
+                g_demo.ui.Toast("Task removed.");
+            }
+        }
+    }
+
+    if (auto pNotes = g_demo.ui.Panel("Multiline Text Editor (Auto Word-Wrap)")) {
+        g_demo.ui.InputTextMultiline("editor_notes", g_demo.noteText, -1, 140);
+        g_demo.ui.Spacing(4);
+        if (g_demo.ui.Button(IconLabel(KTUI_Icons::SquareLetterX, "Clear Notes"), -1, 36,
+                        g_demo.ui.style.secondaryBtn, g_demo.ui.style.secondaryBtnHover)) {
+            g_demo.noteText.clear();
+            g_demo.ui.Toast("Notes cleared!");
+        }
+    }
+}
+
+void RenderAboutTab() {
+    if (auto p = g_demo.ui.Panel("KiraThorneUI Android")) {
+        g_demo.ui.KeyValue("Backend", "OpenGL ES 3.0 + NanoVG");
+        g_demo.ui.KeyValue("Render Mode", "RENDERMODE_WHEN_DIRTY (0% Idle CPU)");
+        g_demo.ui.KeyValue("C++ Standard", "Modern C++17 (Zero C-Arrays)");
+
+        g_demo.ui.Spacing(4);
+        g_demo.ui.TextWrapped("Biblioteca C++17 header-only com quebra automatica em cache (WrapTextCached), "
+                         "controles responsivos ao toque e renderizacao OpenGL ES 3.0 + NanoVG.",
+                         g_demo.ui.style.textDim);
+        g_demo.ui.Spacing(6);
+        g_demo.ui.Badge("Header-Only • Touch Ready", g_demo.ui.style.success);
+        g_demo.ui.Spacing(8);
+
+        if (g_demo.ui.Button("Open Modal Dialog", -1, 40)) {
+            g_demo.ui.OpenPopup("confirm_modal");
+        }
+    }
+}
+
+void RenderDemoUI() {
+    g_demo.themeIndex = static_cast<int>(g_demo.ui.currentTheme);
+
+    g_demo.ui.AlignText().Text("Theme:", true);
+    g_demo.ui.SameLine();
+    if (g_demo.ui.Combo("theme_selector", g_demo.themeIndex, g_demo.themeNames, 175)) {
+        g_demo.ui.ApplyTheme(static_cast<KTUI::Theme>(g_demo.themeIndex));
+        const auto& themeName = *(g_demo.themeNames.begin() + g_demo.themeIndex);
+        g_demo.ui.Toast("Theme: " + themeName);
+    }
+
+    const bool isLandscape = g_demo.ui.GetClientWidth() > g_demo.ui.GetClientHeight();
+    if (isLandscape) {
+        g_demo.ui.SameLineRight(125);
+    } else {
+        g_demo.ui.SameLineWrap(125);
+    }
+    g_demo.ui.Badge("C++17 • GLES3", g_demo.ui.style.accent);
+
+    g_demo.ui.Spacing(isLandscape ? 12 : 6);
+    g_demo.ui.TabBar(g_demo.currentTab, {"Controls", "Lists & Notes", "About & Modal"});
+    g_demo.ui.Spacing(8);
+
+    if (g_demo.currentTab == 0) RenderControlsTab();
+    else if (g_demo.currentTab == 1) RenderListsAndNotesTab();
+    else if (g_demo.currentTab == 2) RenderAboutTab();
+
+    if (auto m = g_demo.ui.Modal("confirm_modal", 330, 175)) {
+        g_demo.ui.Text("Confirm Action", true);
+        g_demo.ui.Spacing(4);
+        g_demo.ui.TextWrapped("This modal blocks touch events behind it.", g_demo.ui.style.textDim);
+        g_demo.ui.Spacing(8);
+
+        const int mAct = g_demo.ui.ButtonRow({"Confirm", "Cancel"}, 38);
+        if (mAct == 0) {
+            g_demo.ui.Toast("Confirmed!", g_demo.ui.style.success);
+            g_demo.ui.CloseCurrentPopup();
+        } else if (mAct == 1) {
+            g_demo.ui.CloseCurrentPopup();
+        }
+    }
+}
+
+} // namespace
 
 extern "C" {
 
 JNIEXPORT void JNICALL
 Java_com_kirathorneui_demo_MainActivity_nativeInit(JNIEnv* env, jobject thiz, jfloat density) {
-    env->GetJavaVM(&g_jvm);
-    if (g_activityObj) env->DeleteGlobalRef(g_activityObj);
-    g_activityObj = env->NewGlobalRef(thiz);
+    if (!env || !thiz) return;
+    ReleaseNativeResources(env);
 
-    jclass cls = env->GetObjectClass(thiz);
-    g_midRequestRender = env->GetMethodID(cls, "requestRenderFromNative", "()V");
-    g_midShowKeyboard  = env->GetMethodID(cls, "setKeyboardVisible", "(Z)V");
-    env->DeleteLocalRef(cls);
+    env->GetJavaVM(&g_demo.jvm);
+    g_demo.activityObj = env->NewGlobalRef(thiz);
 
-    if (g_vg) {
-        nvgDeleteGLES3(g_vg);
-        g_vg = nullptr;
+    if (jclass cls = env->GetObjectClass(thiz)) {
+        g_demo.midRequestRender = env->GetMethodID(cls, "requestRenderFromNative", "()V");
+        g_demo.midShowKeyboard  = env->GetMethodID(cls, "setKeyboardVisible", "(Z)V");
+        env->DeleteLocalRef(cls);
+        ClearPendingJniException(env);
     }
-    g_vg = nvgCreateGLES3(NVG_ANTIALIAS | NVG_STENCIL_STROKES);
-    g_ui.InitGLES3(g_vg, density);
-    g_ui.LoadIconFontFromMemory(KTUI::kIconFontTTF.data(), static_cast<int>(KTUI::kIconFontTTF.size()));
-    g_ui.ApplyTheme(KTUI::Theme::SilverFang);
 
-    g_ui.onRequestRedraw = OnRequestRedrawJNI;
-    g_ui.onShowKeyboard  = OnShowKeyboardJNI;
+    g_demo.vg = nvgCreateGLES3(NVG_ANTIALIAS | NVG_STENCIL_STROKES);
+    g_demo.ui.InitGLES3(g_demo.vg, density);
+    g_demo.ui.LoadIconFontFromMemory(KTUI::kIconFontTTF.data(), static_cast<int>(KTUI::kIconFontTTF.size()));
+    g_demo.ui.ApplyTheme(KTUI::Theme::SilverFang);
+
+    g_demo.ui.onRequestRedraw = OnRequestRedrawJNI;
+    g_demo.ui.onShowKeyboard  = OnShowKeyboardJNI;
+}
+
+JNIEXPORT void JNICALL
+Java_com_kirathorneui_demo_MainActivity_nativeDestroy(JNIEnv* env, jobject) {
+    ReleaseNativeResources(env);
 }
 
 JNIEXPORT void JNICALL
 Java_com_kirathorneui_demo_MainActivity_nativeResize(JNIEnv*, jobject, jint w, jint h, jint topInset, jint bottomInset) {
-    g_width = w;
-    g_height = h;
-    g_ui.SetSafeAreaInsets(topInset, bottomInset);
+    g_demo.width = w;
+    g_demo.height = h;
+    g_demo.ui.SetSafeAreaInsets(topInset, bottomInset);
 }
 
 JNIEXPORT jint JNICALL
 Java_com_kirathorneui_demo_MainActivity_nativeRender(JNIEnv*, jobject) {
-    if (g_width <= 0 || g_height <= 0) return 0;
-    g_ui.BeginFrame(g_width, g_height);
+    if (g_demo.width <= 0 || g_demo.height <= 0 || !g_demo.vg) return 0;
+    g_demo.ui.BeginFrame(g_demo.width, g_demo.height);
     RenderDemoUI();
-    g_ui.EndFrame();
-    return static_cast<jint>(g_ui.GetNextFrameDelayMs());
+    g_demo.ui.EndFrame();
+    return static_cast<jint>(g_demo.ui.GetNextFrameDelayMs());
 }
 
 JNIEXPORT void JNICALL
 Java_com_kirathorneui_demo_MainActivity_nativeTouch(JNIEnv*, jobject, jint action, jint x, jint y) {
-    if (action == 0) g_ui.OnTouchDown(x, y);
-    else if (action == 1) g_ui.OnTouchUp(x, y);
-    else if (action == 2) g_ui.OnTouchMove(x, y);
+    switch (static_cast<TouchAction>(action)) {
+        case TouchAction::Down: g_demo.ui.OnTouchDown(x, y); break;
+        case TouchAction::Up:   g_demo.ui.OnTouchUp(x, y);   break;
+        case TouchAction::Move: g_demo.ui.OnTouchMove(x, y); break;
+        default: break;
+    }
 }
 
 JNIEXPORT void JNICALL
 Java_com_kirathorneui_demo_MainActivity_nativeTextCommit(JNIEnv* env, jobject, jstring text) {
-    if (!text) return;
-    const char* utf = env->GetStringUTFChars(text, nullptr);
-    if (utf) {
-        g_ui.OnTextCommit(utf);
+    if (!env || !text) return;
+    if (const char* utf = env->GetStringUTFChars(text, nullptr)) {
+        g_demo.ui.OnTextCommit(utf);
         env->ReleaseStringUTFChars(text, utf);
     }
 }
 
 JNIEXPORT void JNICALL
 Java_com_kirathorneui_demo_MainActivity_nativeKeySpecial(JNIEnv*, jobject, jint code) {
-    if (code == 1) g_ui.OnKeyBackspace();
-    else if (code == 2) g_ui.OnKeyEnter();
+    switch (static_cast<SpecialKey>(code)) {
+        case SpecialKey::Backspace: g_demo.ui.OnKeyBackspace(); break;
+        case SpecialKey::Enter:     g_demo.ui.OnKeyEnter();     break;
+        default: break;
+    }
 }
 
 } // extern "C"
-
