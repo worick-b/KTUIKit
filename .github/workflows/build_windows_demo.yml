@@ -44,7 +44,7 @@ jobs:
           merge-multiple: true
 
       - name: Gerar checksum SHA256
-        run: sha256sum KiraThorneUI_Demo.exe > sha256sums.txt
+        run: sha256sum KiraThorneUI_Demo.exe > sha256sums-windows.txt
 
       - name: Gerar comprovante de origem (Attestation)
         uses: actions/attest@v4
@@ -58,4 +58,4 @@ jobs:
           name: Demos
           files: |
             KiraThorneUI_Demo.exe
-            sha256sums.txt
+            sha256sums-windows.txt
