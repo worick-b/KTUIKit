@@ -82,7 +82,7 @@ jobs:
 
           BUILD_TOOLS=$(ls -d "$ANDROID_HOME/build-tools/"* | sort -V | tail -n 1)
           UNSIGNED_APK="app/build/outputs/apk/release/app-release-unsigned.apk"
-          SIGNED_APK="../../KiraThorneUI_Android.apk"
+          SIGNED_APK="../../KiraThorneUI_Demo.apk"
 
           "$BUILD_TOOLS/zipalign" -f -p 4 "$UNSIGNED_APK" aligned.apk
           "$BUILD_TOOLS/apksigner" sign --ks release.keystore --ks-pass pass:android --key-pass pass:android --out "$SIGNED_APK" aligned.apk
@@ -91,7 +91,7 @@ jobs:
         uses: actions/upload-artifact@v6
         with:
           name: kirathorneui-demo-android
-          path: KiraThorneUI_Android.apk
+          path: KiraThorneUI_Demo.apk
           retention-days: 7
 
   publish-release:
@@ -108,12 +108,12 @@ jobs:
           merge-multiple: true
 
       - name: Gerar checksum SHA256
-        run: sha256sum KiraThorneUI_Android.apk > sha256sums-android.txt
+        run: sha256sum KiraThorneUI_Demo.apk > sha256sums-android.txt
 
       - name: Gerar comprovante de origem (Attestation)
         uses: actions/attest@v4
         with:
-          subject-path: 'KiraThorneUI_Android.apk'
+          subject-path: 'KiraThorneUI_Demo.apk'
 
       - name: Publish Release
         uses: softprops/action-gh-release@v3
@@ -121,5 +121,5 @@ jobs:
           tag_name: latest
           name: Demos
           files: |
-            KiraThorneUI_Android.apk
+            KiraThorneUI_Demo.apk
             sha256sums-android.txt
