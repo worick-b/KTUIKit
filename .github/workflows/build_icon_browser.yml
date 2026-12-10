@@ -12,7 +12,7 @@ concurrency:
 
 jobs:
   build-android:
-    name: Build Android Icon Browser APK
+    name: Build Android Icon Browser
     runs-on: ubuntu-24.04
 
     steps:
@@ -96,7 +96,7 @@ jobs:
           retention-days: 7
 
   build-windows:
-    name: Build Windows Icon Browser EXE
+    name: Build Windows Icon Browser
     runs-on: windows-latest
 
     steps:
