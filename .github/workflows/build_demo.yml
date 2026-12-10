@@ -12,7 +12,7 @@ concurrency:
 
 jobs:
   build-android:
-    name: Build Android Demo APK
+    name: Build Android Demo
     runs-on: ubuntu-24.04
 
     steps:
@@ -95,7 +95,7 @@ jobs:
           retention-days: 7
 
   build-windows:
-    name: Build Windows Demo EXE
+    name: Build Windows Demo
     runs-on: windows-latest
 
     steps:
