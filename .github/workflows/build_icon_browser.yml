@@ -83,7 +83,7 @@ jobs:
 
           BUILD_TOOLS=$(ls -d "$ANDROID_HOME/build-tools/"* | sort -V | tail -n 1)
           UNSIGNED_APK="app/build/outputs/apk/release/app-release-unsigned.apk"
-          SIGNED_APK="../../../LucideIconBrowser.apk"
+          SIGNED_APK="../../../Worick-B.LucideIconsBrowser.apk"
 
           "$BUILD_TOOLS/zipalign" -f -p 4 "$UNSIGNED_APK" aligned.apk
           "$BUILD_TOOLS/apksigner" sign --ks release.keystore --ks-pass pass:android --key-pass pass:android --out "$SIGNED_APK" aligned.apk
@@ -92,7 +92,7 @@ jobs:
         uses: actions/upload-artifact@v6
         with:
           name: lucide-icon-browser-android
-          path: LucideIconBrowser.apk
+          path: Worick-B.LucideIconsBrowser.apk
           retention-days: 7
 
   build-windows:
@@ -106,13 +106,13 @@ jobs:
       - name: Build Hybrid Direct2D & GDI
         shell: cmd
         run: |
-          g++ -Os -pipe -fno-math-errno -fno-trapping-math -fno-exceptions -fno-rtti -ffunction-sections -fdata-sections -Wall -Wextra -Wno-unused-function -Wno-attributes -Wno-cast-function-type -Wno-ignored-qualifiers -s -std=c++17 -Iinclude -Itools/icon_browser/shared tools/icon_browser/windows/main_windows.cpp -o LucideIconBrowser.exe -Wl,--gc-sections -lgdi32 -lmsimg32 -ldwmapi -lshell32 -ladvapi32 -lcomctl32 -mwindows -static
+          g++ -Os -pipe -fno-math-errno -fno-trapping-math -fno-exceptions -fno-rtti -ffunction-sections -fdata-sections -Wall -Wextra -Wno-unused-function -Wno-attributes -Wno-cast-function-type -Wno-ignored-qualifiers -s -std=c++17 -Iinclude -Itools/icon_browser/shared tools/icon_browser/windows/main_windows.cpp -o Worick-B.LucideIconsBrowser.exe -Wl,--gc-sections -lgdi32 -lmsimg32 -ldwmapi -lshell32 -ladvapi32 -lcomctl32 -mwindows -static
 
       - name: Upload do artefato Windows
         uses: actions/upload-artifact@v6
         with:
           name: lucide-icon-browser-win64
-          path: LucideIconBrowser.exe
+          path: Worick-B.LucideIconsBrowser.exe
           retention-days: 7
 
   publish-release:
@@ -129,14 +129,14 @@ jobs:
           merge-multiple: true
 
       - name: Gerar checksum SHA256
-        run: sha256sum LucideIconBrowser.apk LucideIconBrowser.exe > sha256sums-icon-browser.txt
+        run: sha256sum Worick-B.LucideIconsBrowser.apk Worick-B.LucideIconsBrowser.exe > sha256sums-icon-browser.txt
 
       - name: Gerar comprovante de origem (Attestation)
         uses: actions/attest@v4
         with:
           subject-path: |
-            LucideIconBrowser.apk
-            LucideIconBrowser.exe
+            Worick-B.LucideIconsBrowser.apk
+            Worick-B.LucideIconsBrowser.exe
 
       - name: Publish Release
         uses: softprops/action-gh-release@v3
@@ -144,6 +144,6 @@ jobs:
           tag_name: latest
           name: Assets
           files: |
-            LucideIconBrowser.apk
-            LucideIconBrowser.exe
+            Worick-B.LucideIconsBrowser.apk
+            Worick-B.LucideIconsBrowser.exe
             sha256sums-icon-browser.txt
