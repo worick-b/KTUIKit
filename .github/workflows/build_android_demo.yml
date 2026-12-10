@@ -119,7 +119,7 @@ jobs:
         uses: softprops/action-gh-release@v3
         with:
           tag_name: latest
-          name: Demos
+          name: Assets
           files: |
             KiraThorneUI_Demo.apk
             sha256sums-android.txt
