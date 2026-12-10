@@ -1,0 +1,149 @@
+name: Build Icon Browser
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-android:
+    name: Build Android Icon Browser APK
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-disabled: true
+
+      - name: Generate AndroidManifest.xml
+        working-directory: tools/icon_browser/android
+        run: |
+          python3 -c '
+          import os, textwrap
+          os.makedirs("app/src/main", exist_ok=True)
+          ns = bytes.fromhex("687474703a2f2f736368656d61732e616e64726f69642e636f6d2f61706b2f7265732f616e64726f6964").decode()
+          xml = textwrap.dedent(f"""\
+          <?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="{ns}">
+              <uses-feature android:glEsVersion="0x00030000" android:required="true" />
+              <application
+                  android:allowBackup="false"
+                  android:icon="@mipmap/ic_launcher"
+                  android:roundIcon="@mipmap/ic_launcher_round"
+                  android:label="Lucide Icon Browser"
+                  android:hardwareAccelerated="true"
+                  android:extractNativeLibs="true"
+                  android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
+                  <activity
+                      android:name=".MainActivity"
+                      android:exported="true"
+                      android:windowSoftInputMode="adjustResize"
+                      android:configChanges="orientation|screenSize|screenLayout|keyboardHidden">
+                      <meta-data android:name="android.app.lib_name" android:value="LucideIconBrowser" />
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity>
+              </application>
+          </manifest>
+          """)
+          open("app/src/main/AndroidManifest.xml", "w").write(xml)
+          '
+
+      - name: Configurar ProGuard
+        run: |
+          cp android/proguard-rules.pro tools/icon_browser/android/app/proguard-rules.pro
+          echo "" >> tools/icon_browser/android/app/proguard-rules.pro
+          echo "-keep class com.worickb.lucideiconbrowser.** { *; }" >> tools/icon_browser/android/app/proguard-rules.pro
+
+      - name: Build and Sign Release APK
+        working-directory: tools/icon_browser/android
+        run: |
+          gradle assembleRelease --no-daemon
+
+          rm -f release.keystore aligned.apk
+          keytool -genkeypair -v -keystore release.keystore -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 \
+            -storepass android -keypass android -dname "CN=Android Debug,O=Android,C=US"
+
+          BUILD_TOOLS=$(ls -d "$ANDROID_HOME/build-tools/"* | sort -V | tail -n 1)
+          UNSIGNED_APK="app/build/outputs/apk/release/app-release-unsigned.apk"
+          SIGNED_APK="../../../LucideIconBrowser.apk"
+
+          "$BUILD_TOOLS/zipalign" -f -p 4 "$UNSIGNED_APK" aligned.apk
+          "$BUILD_TOOLS/apksigner" sign --ks release.keystore --ks-pass pass:android --key-pass pass:android --out "$SIGNED_APK" aligned.apk
+
+      - name: Upload do artefato Android
+        uses: actions/upload-artifact@v6
+        with:
+          name: lucide-icon-browser-android
+          path: LucideIconBrowser.apk
+          retention-days: 7
+
+  build-windows:
+    name: Build Windows Icon Browser EXE
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Build Hybrid Direct2D & GDI
+        shell: cmd
+        run: |
+          g++ -Os -pipe -fno-math-errno -fno-trapping-math -fno-exceptions -fno-rtti -ffunction-sections -fdata-sections -Wall -Wextra -Wno-unused-function -Wno-attributes -Wno-cast-function-type -Wno-ignored-qualifiers -s -std=c++17 -Iinclude -Itools/icon_browser/shared tools/icon_browser/windows/main_windows.cpp -o LucideIconBrowser.exe -Wl,--gc-sections -lgdi32 -lmsimg32 -ldwmapi -lshell32 -ladvapi32 -lcomctl32 -mwindows -static
+
+      - name: Upload do artefato Windows
+        uses: actions/upload-artifact@v6
+        with:
+          name: lucide-icon-browser-win64
+          path: LucideIconBrowser.exe
+          retention-days: 7
+
+  publish-release:
+    needs: [build-android, build-windows]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - name: Baixar artefatos
+        uses: actions/download-artifact@v8
+        with:
+          merge-multiple: true
+
+      - name: Gerar checksum SHA256
+        run: sha256sum LucideIconBrowser.apk LucideIconBrowser.exe > sha256sums-icon-browser.txt
+
+      - name: Gerar comprovante de origem (Attestation)
+        uses: actions/attest@v4
+        with:
+          subject-path: |
+            LucideIconBrowser.apk
+            LucideIconBrowser.exe
+
+      - name: Publish Release
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: latest
+          name: Assets
+          files: |
+            LucideIconBrowser.apk
+            LucideIconBrowser.exe
+            sha256sums-icon-browser.txt
