@@ -1,8 +1,13 @@
 # Regras JNI padrao para apps Android que usam KiraThorneUI_Android.h
-# Protege todos os callbacks chamados pelo C++ (via GetMethodID) contra remocao/renomeacao pelo R8
 
+# 1. Protege callbacks chamados pelo C++ -> Java (via GetMethodID)
 -keepclassmembers class * {
     public void requestRenderFromNative();
     public void setKeyboardVisible(boolean);
     public void *FromNative(...);
+}
+
+# 2. Protege métodos native (Java -> C++) contra remoção/renomeação pelo R8
+-keepclasseswithmembernames,includedescriptorclasses class * {
+    native <methods>;
 }
