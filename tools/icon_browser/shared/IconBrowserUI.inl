@@ -4,6 +4,8 @@
 #include <cctype>
 #include <cmath>
 #include <cstddef>
+#include <type_traits>
+#include <utility>
 
 namespace IconBrowser::Detail {
 
@@ -22,6 +24,35 @@ struct LayoutMetrics {
     static constexpr int kRowBuffer           = 6;
 };
 
+template <typename T, typename = void>
+struct HasSafeArea : std::false_type {};
+
+template <typename T>
+struct HasSafeArea<
+    T,
+    std::void_t<decltype(std::declval<T>().safeAreaTop), decltype(std::declval<T>().safeAreaBottom)>
+> : std::true_type {};
+
+template <typename UiContext>
+[[nodiscard]] inline int GetSafeAreaTopPx(const UiContext& ui) noexcept {
+    if constexpr (HasSafeArea<UiContext>::value) {
+        return ui.safeAreaTop;
+    } else {
+        (void)ui;
+        return 0;
+    }
+}
+
+template <typename UiContext>
+[[nodiscard]] inline int GetSafeAreaBottomPx(const UiContext& ui) noexcept {
+    if constexpr (HasSafeArea<UiContext>::value) {
+        return ui.safeAreaBottom;
+    } else {
+        (void)ui;
+        return 0;
+    }
+}
+
 struct CaseInsensitiveEqual {
     [[nodiscard]] bool operator()(char a, char b) const noexcept {
         const auto ua = static_cast<unsigned char>(a);
@@ -38,13 +69,19 @@ struct CaseInsensitiveEqual {
     return static_cast<int>(px / SafeDpiScale(dpiScale));
 }
 
+template <typename UiContext>
 [[nodiscard]] inline std::string FormatIconLabel(std::string_view iconUtf8, std::string_view text) {
-    std::string out;
-    out.reserve(iconUtf8.size() + 2 + text.size());
-    out.append(iconUtf8);
-    out.append("  ");
-    out.append(text);
-    return out;
+    if constexpr (HasSafeArea<UiContext>::value) {
+        std::string out;
+        out.reserve(iconUtf8.size() + 2 + text.size());
+        out.append(iconUtf8);
+        out.append("  ");
+        out.append(text);
+        return out;
+    } else {
+        (void)iconUtf8;
+        return std::string(text);
+    }
 }
 
 [[nodiscard]] inline bool ContainsIgnoreCase(std::string_view haystack, std::string_view needle) {
@@ -130,7 +167,7 @@ void App::RenderIconGrid(UiContext& ui, int gridTopPx, int availHeightPx) {
 
         for (int c = 0; c < countInRow; ++c) {
             const auto* icon = *(filtered_.begin() + (startIdx + c));
-            rowLabels_.push_back(Detail::FormatIconLabel(icon->utf8, icon->name));
+            rowLabels_.push_back(Detail::FormatIconLabel<UiContext>(icon->utf8, icon->name));
         }
 
         const int clickedCol = ui.ButtonRow(rowLabels_, Metrics::kIconBtnHeightDp);
@@ -161,8 +198,9 @@ void App::Render(UiContext& ui, int viewportWidthPx, int viewportHeightPx) {
     using Metrics = Detail::LayoutMetrics;
 
     const float scale = Detail::SafeDpiScale(ui.dpiScale);
-    if (ui.safeAreaTop > 0) {
-        const int topDp = Detail::PxToDp(static_cast<float>(ui.safeAreaTop), scale);
+    const int safeTopPx = Detail::GetSafeAreaTopPx(ui);
+    if (safeTopPx > 0) {
+        const int topDp = Detail::PxToDp(static_cast<float>(safeTopPx), scale);
         if (topDp > 0) {
             ui.Spacing(topDp);
         }
@@ -179,7 +217,8 @@ void App::Render(UiContext& ui, int viewportWidthPx, int viewportHeightPx) {
 
     const int gridTopPx = ui.GetCursorY();
     const int marginPx = static_cast<int>(Metrics::kBottomMarginDp * scale);
-    const int availHeightPx = viewportHeightPx - gridTopPx - ui.safeAreaBottom - marginPx;
+    const int safeBottomPx = Detail::GetSafeAreaBottomPx(ui);
+    const int availHeightPx = viewportHeightPx - gridTopPx - safeBottomPx - marginPx;
     const int childHeightDp = std::max(
         Metrics::kMinChildHeightDp,
         Detail::PxToDp(static_cast<float>(availHeightPx), scale)
