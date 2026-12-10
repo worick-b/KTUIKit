@@ -280,7 +280,7 @@ static void RenderDemoUI() {
 extern "C" {
 
 JNIEXPORT void JNICALL
-Java_com_KiraThorneUI_demo_MainActivity_nativeInit(JNIEnv* env, jobject thiz, jfloat density) {
+Java_com_kirathorneui_demo_MainActivity_nativeInit(JNIEnv* env, jobject thiz, jfloat density) {
     env->GetJavaVM(&g_jvm);
     if (g_activityObj) env->DeleteGlobalRef(g_activityObj);
     g_activityObj = env->NewGlobalRef(thiz);
@@ -304,14 +304,14 @@ Java_com_KiraThorneUI_demo_MainActivity_nativeInit(JNIEnv* env, jobject thiz, jf
 }
 
 JNIEXPORT void JNICALL
-Java_com_KiraThorneUI_demo_MainActivity_nativeResize(JNIEnv*, jobject, jint w, jint h, jint topInset, jint bottomInset) {
+Java_com_kirathorneui_demo_MainActivity_nativeResize(JNIEnv*, jobject, jint w, jint h, jint topInset, jint bottomInset) {
     g_width = w;
     g_height = h;
     g_ui.SetSafeAreaInsets(topInset, bottomInset);
 }
 
 JNIEXPORT jint JNICALL
-Java_com_KiraThorneUI_demo_MainActivity_nativeRender(JNIEnv*, jobject) {
+Java_com_kirathorneui_demo_MainActivity_nativeRender(JNIEnv*, jobject) {
     if (g_width <= 0 || g_height <= 0) return 0;
     g_ui.BeginFrame(g_width, g_height);
     RenderDemoUI();
@@ -320,14 +320,14 @@ Java_com_KiraThorneUI_demo_MainActivity_nativeRender(JNIEnv*, jobject) {
 }
 
 JNIEXPORT void JNICALL
-Java_com_KiraThorneUI_demo_MainActivity_nativeTouch(JNIEnv*, jobject, jint action, jint x, jint y) {
+Java_com_kirathorneui_demo_MainActivity_nativeTouch(JNIEnv*, jobject, jint action, jint x, jint y) {
     if (action == 0) g_ui.OnTouchDown(x, y);
     else if (action == 1) g_ui.OnTouchUp(x, y);
     else if (action == 2) g_ui.OnTouchMove(x, y);
 }
 
 JNIEXPORT void JNICALL
-Java_com_KiraThorneUI_demo_MainActivity_nativeTextCommit(JNIEnv* env, jobject, jstring text) {
+Java_com_kirathorneui_demo_MainActivity_nativeTextCommit(JNIEnv* env, jobject, jstring text) {
     if (!text) return;
     const char* utf = env->GetStringUTFChars(text, nullptr);
     if (utf) {
@@ -337,7 +337,7 @@ Java_com_KiraThorneUI_demo_MainActivity_nativeTextCommit(JNIEnv* env, jobject, j
 }
 
 JNIEXPORT void JNICALL
-Java_com_KiraThorneUI_demo_MainActivity_nativeKeySpecial(JNIEnv*, jobject, jint code) {
+Java_com_kirathorneui_demo_MainActivity_nativeKeySpecial(JNIEnv*, jobject, jint code) {
     if (code == 1) g_ui.OnKeyBackspace();
     else if (code == 2) g_ui.OnKeyEnter();
 }
