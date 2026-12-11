@@ -1,4 +1,4 @@
-package com.worickb.lucidebrowser;
+package com.worickb.lucideiconbrowser;
 
 import android.app.Activity;
 import android.content.ClipData;
