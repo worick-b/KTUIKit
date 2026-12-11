@@ -12,6 +12,7 @@
 #include <chrono>
 #include <cmath>
 #include <cstdint>
+#include <fstream>
 #include <functional>
 #include <string>
 #include <string_view>
@@ -104,6 +105,8 @@ struct Style {
     int animFps             = 30;
     int backdropFps         = 15;
     bool enableWindowScroll = true;
+	bool enableWindowScroll = true;
+    bool enableBackdropAnim = true;
 };
 
 struct RectI {
@@ -178,6 +181,66 @@ public:
         ModalScope& operator=(const ModalScope&) = delete;
         explicit operator bool() const noexcept { return open; }
     };
+	
+	struct [[nodiscard]] SideMenuScope {
+        Context& ctx;
+        bool open = false;
+        SideMenuScope(Context& c, std::string_view id, bool& isOpen, int w) : ctx(c) {
+            open = ctx.BeginSideMenu(id, isOpen, w);
+        }
+        ~SideMenuScope() { if (open) ctx.EndSideMenu(); }
+        SideMenuScope(const SideMenuScope&) = delete;
+        SideMenuScope& operator=(const SideMenuScope&) = delete;
+        explicit operator bool() const noexcept { return open; }
+    };
+
+    SideMenuScope SideMenu(std::string_view id, bool& isOpen, int customW = 285) {
+        return SideMenuScope(*this, id, isOpen, customW);
+    }
+
+    std::unordered_map<std::string, std::string> configStore;
+
+    bool LoadConfig(const std::string& filePath) {
+        std::ifstream in(filePath);
+        if (!in.is_open()) return false;
+        configStore.clear();
+        std::string line;
+        while (std::getline(in, line)) {
+            while (!line.empty() && (line.back() == '\r' || line.back() == '\n')) line.pop_back();
+            size_t eq = line.find('=');
+            if (eq != std::string::npos && eq > 0) {
+                configStore.insert_or_assign(line.substr(0, eq), line.substr(eq + 1));
+            }
+        }
+        if (auto it = configStore.find("theme"); it != configStore.end()) {
+            int t = std::clamp(std::atoi(it->second.c_str()), 0, static_cast<int>(Theme::Count) - 1);
+            ApplyTheme(static_cast<Theme>(t));
+        }
+        if (auto it = configStore.find("backdrop_anim"); it != configStore.end()) {
+            style.enableBackdropAnim = (it->second != "0");
+        }
+        return true;
+    }
+
+    bool SaveConfig(const std::string& filePath) {
+        configStore.insert_or_assign("theme", std::to_string(static_cast<int>(currentTheme)));
+        configStore.insert_or_assign("backdrop_anim", style.enableBackdropAnim ? "1" : "0");
+        std::ofstream out(filePath, std::ios::trunc);
+        if (!out.is_open()) return false;
+        for (const auto& kv : configStore) {
+            out << kv.first << '=' << kv.second << '\n';
+        }
+        return true;
+    }
+
+    [[nodiscard]] std::string GetConfigStr(const std::string& key, std::string_view defVal = "") const {
+        auto it = configStore.find(key);
+        return (it != configStore.end()) ? it->second : std::string(defVal);
+    }
+
+    void SetConfigStr(const std::string& key, std::string_view val) {
+        configStore.insert_or_assign(key, std::string(val));
+    }
 
     struct [[nodiscard]] IdScope {
         Context& ctx;
@@ -426,6 +489,8 @@ public:
         touchDown = true;
         touchClicked = true;
         touchIsDraggingScroll = false;
+        scrollVelocityY = 0.0f;
+        inertiaChildId = 0;
         touchDownTimeMs = NowMs();
         RequestRedraw(true);
     }
@@ -453,10 +518,14 @@ public:
         }
 
         if (touchIsDraggingScroll) {
+            float dt = std::max(0.008f, deltaTime);
+            scrollVelocityY = (-static_cast<float>(dy) / dt) * 0.65f;
             if (activeScrollChildId != 0) {
+                inertiaChildId = activeScrollChildId;
                 float& s = childScrollMap.try_emplace(activeScrollChildId, 0.0f).first->second;
                 s = std::clamp(s - static_cast<float>(dy), 0.0f, maxChildScroll);
             } else if (style.enableWindowScroll && lastMaxWinScroll > 0.0f) {
+                inertiaChildId = 0;
                 windowScrollY = std::clamp(windowScrollY - static_cast<float>(dy), 0.0f, lastMaxWinScroll);
             }
         }
@@ -467,6 +536,9 @@ public:
         touchPos = { x, y };
         touchDown = false;
         touchReleased = true;
+        if (!touchIsDraggingScroll) {
+            scrollVelocityY = 0.0f;
+        }
         activeDragId = 0;
         activeScrollChildId = 0;
         touchIsDraggingScroll = false;
@@ -877,10 +949,29 @@ public:
         int drawW = std::min(w + S(4), GetAvailWidth());
         int x = cursorX, y = cursorY + offsetY;
 
-        QueueOrDraw([this, x, y, drawW, h, disp = std::move(disp), color, bold]() {
-            DrawTextInternal(x, y, drawW, h, disp, color, bold, ALIGN_LEFT);
+        float fScale = currentFontScale;
+        QueueOrDraw([this, x, y, drawW, h, disp = std::move(disp), color, bold, fScale]() {
+            DrawTextInternal(x, y, drawW, h, disp, color, bold, ALIGN_LEFT, fScale);
         });
         AdvanceCursor(drawW, h);
+        return *this;
+    }
+	
+	Context& TextTitle(std::string_view textUtf8, Color color = Color(0, 0, 0, 0)) {
+        Color col = (color.a > 0) ? color : style.accent;
+        float prevScale = currentFontScale;
+        currentFontScale = 1.22f;
+        TextColored(col, textUtf8, true);
+        currentFontScale = prevScale;
+        return *this;
+    }
+
+    Context& TextSmall(std::string_view textUtf8, Color color = Color(0, 0, 0, 0), bool bold = false) {
+        Color col = (color.a > 0) ? color : style.textDim;
+        float prevScale = currentFontScale;
+        currentFontScale = 0.86f;
+        TextColored(col, textUtf8, bold);
+        currentFontScale = prevScale;
         return *this;
     }
 
@@ -1551,6 +1642,44 @@ public:
         AdvanceCursor(w, h);
         return clicked;
     }
+	
+	bool CollapsingHeader(std::string_view labelUtf8, bool defaultOpen = false) {
+        std::string key = "hdr_";
+        key.append(labelUtf8);
+        int id = HashString(key);
+        auto it = collapsingStateMap.find(id);
+        if (it == collapsingStateMap.end()) {
+            it = collapsingStateMap.emplace(id, defaultOpen).first;
+        }
+        bool& isOpen = it->second;
+
+        std::string disp(StripIdSuffix(labelUtf8));
+        int w = GetAvailWidth();
+        int h = S(36);
+        int x = cursorX, y = cursorY;
+        bool disabled = IsDisabled();
+
+        bool touched = RegisterInteractive(x, y, w, h, disabled);
+        if (touched && touchReleased && !touchIsDraggingScroll) {
+            isOpen = !isOpen;
+        }
+
+        float pressT = Animate(id * 2, (touched && touchDown && !touchIsDraggingScroll) ? 1.0f : 0.0f, 18.0f);
+        float openT  = Animate(id * 2 + 1, isOpen ? 1.0f : 0.0f, 18.0f);
+        Color bgCol  = disabled ? style.disabledBg : Color::Lerp(style.panelBg, style.frameHover, std::max(pressT, openT * 0.35f));
+        Color bdrCol = isOpen ? style.borderFocus : style.border;
+
+        QueueOrDraw([this, x, y, w, h, bgCol, bdrCol, disabled, isOpen, disp = std::move(disp)]() {
+            DrawRoundRect(x, y, w, h, S(style.rounding), bgCol, bdrCol);
+            int arrowW = S(26);
+            DrawComboArrowNVG(x + S(4), y, arrowW, h, isOpen, disabled ? style.disabledText : style.accent);
+            DrawTextInternal(x + arrowW + S(4), y, std::max(0, w - arrowW - S(12)), h, disp,
+                             disabled ? style.disabledText : style.text, true, ALIGN_LEFT);
+        });
+
+        AdvanceCursor(w, h);
+        return isOpen;
+    }
 
     bool Combo(std::string_view idStr, int& currentIndex, const std::vector<std::string>& items, int customWidth = -1) {
         std::string key = "cmb_";
@@ -1883,6 +2012,58 @@ public:
         cursorY = savedModalState.cursorY;
         modalBlocking = savedModalState.modalBlocking;
     }
+	
+	bool BeginSideMenu(std::string_view id, bool& isOpen, int customW = 285) {
+        std::string key = "drawer_";
+        key.append(id);
+        int animId = HashString(key);
+        float slideT = Animate(animId, isOpen ? 1.0f : 0.0f, 18.0f);
+        if (!isOpen && slideT <= 0.01f) return false;
+
+        savedModalState = { regionLeft, regionRight, cursorX, cursorY, modalBlocking };
+
+        int drawerW = std::min(clientW - S(42), S(customW));
+        int offsetX = static_cast<int>(std::round((1.0f - slideT) * drawerW));
+        int dx = clientW - drawerW + offsetX;
+        int topY = std::max(0, safeAreaTop);
+        int botY = clientH - std::max(0, safeAreaBottom);
+        int drawerH = std::max(S(120), botY - topY);
+
+        if (isOpen && touchReleased && !touchIsDraggingScroll && touchPos.x >= 0 && touchPos.x < dx) {
+            isOpen = false;
+            openComboId = 0;
+            focusedInputId = 0;
+            if (onShowKeyboard) onShowKeyboard(false);
+        }
+
+        interactiveRects.clear();
+        modalBlocking = false;
+        inModalRender = true;
+        inSideMenuRender = true;
+
+        Color dimCol(style.modalDimBg.r, style.modalDimBg.g, style.modalDimBg.b,
+                     static_cast<uint8_t>(style.modalDimBg.a * slideT));
+
+        modalDraws.clear();
+        modalDraws.push_back([=]() {
+            DrawDimOverlay(dimCol);
+            DrawRoundRect(dx - S(3), topY, drawerW + S(3), drawerH, 0, Color(8, 6, 8, 190), Color(8, 6, 8, 190));
+            DrawRoundRect(dx, topY, drawerW, drawerH, 0, style.popupBg, style.border);
+            DrawLine(dx, topY + 1, dx + drawerW, topY + 1, style.borderFocus);
+        });
+
+        regionLeft = dx + S(14);
+        regionRight = dx + drawerW - S(14);
+        cursorX = regionLeft;
+        cursorY = topY + S(14);
+        return true;
+    }
+
+    void EndSideMenu() {
+        if (!inSideMenuRender) return;
+        inSideMenuRender = false;
+        EndPopupModal();
+    }
 
 private:
     enum TextAlignFlags {
@@ -1994,6 +2175,11 @@ private:
     std::string activePopupId;
     bool modalBlocking = false;
     bool inModalRender = false;
+	bool inSideMenuRender = false;
+    float currentFontScale = 1.0f;
+    float scrollVelocityY = 0.0f;
+    int inertiaChildId = 0;
+    std::unordered_map<int, bool> collapsingStateMap;
     std::vector<std::function<void()>> modalDraws;
 
     std::string pendingTooltipText;
@@ -2232,6 +2418,23 @@ private:
 
         modalBlocking = !activePopupId.empty();
         inModalRender = false;
+        inSideMenuRender = false;
+        if (animValues.size() > 256) animValues.clear();
+
+        if (!touchDown && std::abs(scrollVelocityY) > 12.0f) {
+            float step = scrollVelocityY * deltaTime;
+            scrollVelocityY *= std::pow(0.04f, deltaTime);
+            hasActiveAnimations = true;
+            if (inertiaChildId != 0) {
+                float maxS = childMaxScrollMap.try_emplace(inertiaChildId, 0.0f).first->second;
+                float& s = childScrollMap.try_emplace(inertiaChildId, 0.0f).first->second;
+                s = std::clamp(s + step, 0.0f, std::max(0.0f, maxS));
+            } else if (style.enableWindowScroll && lastMaxWinScroll > 0.0f) {
+                windowScrollY = std::clamp(windowScrollY + step, 0.0f, lastMaxWinScroll);
+            }
+        } else if (!touchDown) {
+            scrollVelocityY = 0.0f;
+        }
     }
 
     void EndFrameState() {
@@ -2251,13 +2454,13 @@ private:
             if (onShowKeyboard) onShowKeyboard(false);
         }
 
-        if (!comboOverlayDraws.empty()) {
-            for (auto& fn : comboOverlayDraws) fn();
-            comboOverlayDraws.clear();
-        }
         if (!modalDraws.empty()) {
             for (auto& fn : modalDraws) fn();
             modalDraws.clear();
+        }
+        if (!comboOverlayDraws.empty()) {
+            for (auto& fn : comboOverlayDraws) fn();
+            comboOverlayDraws.clear();
         }
         if (!toastText.empty()) {
             uint64_t elapsed = NowMs() - toastStartTime;
@@ -2321,6 +2524,12 @@ private:
 
     int CalcTextWidth(std::string_view textUtf8, bool bold) {
         if (!vg || textUtf8.empty()) return 0;
+        if (std::abs(currentFontScale - 1.0f) > 0.01f) {
+            nvgFontFaceId(vg, bold ? fontBoldId : fontRegularId);
+            nvgFontSize(vg, 15.0f * dpiScale * currentFontScale);
+            float adv = nvgTextBounds(vg, 0.0f, 0.0f, textUtf8.data(), textUtf8.data() + textUtf8.size(), nullptr);
+            return static_cast<int>(std::ceil(adv));
+        }
         auto& cache = bold ? textWidthCacheBold : textWidthCacheRegular;
         std::string key(textUtf8);
         auto it = cache.find(key);
@@ -2365,11 +2574,11 @@ private:
         float ox3 = std::sin(t * 0.41f + 2.1f) * S(65);
         float oy3 = std::cos(t * 0.37f + 1.1f) * S(55);
 
-        NVGcolor bgTop = nvgRGBA(12, 8, 11, 255);       // Obsidiana profunda
-        NVGcolor bgBot = nvgRGBA(36, 8, 16, 255);       // Vinho escuro sutil
-        NVGcolor cOrb1 = nvgRGBA(158, 18, 42, 85);      // Orbe rubi
-        NVGcolor cOrb2 = nvgRGBA(96, 10, 26, 75);       // Orbe carmesim fechado
-        NVGcolor cOrb3 = nvgRGBA(196, 200, 208, 28);    // Reflexo prata metálico
+        NVGcolor bgTop = nvgRGBA(16, 18, 24, 255);      // Grafite obsidiana frio
+        NVGcolor bgBot = nvgRGBA(36, 40, 50, 255);      // Prata-aço escuro metálico
+        NVGcolor cOrb1 = nvgRGBA(196, 22, 52, 115);     // Orbe rubi vibrante
+        NVGcolor cOrb2 = nvgRGBA(140, 14, 36, 95);      // Orbe carmesim profundo
+        NVGcolor cOrb3 = nvgRGBA(210, 216, 228, 42);    // Reflexo prata polida
 
         if (currentTheme == Theme::VelvetRose) {
             bgTop = nvgRGBA(32, 11, 24, 255);
@@ -2396,6 +2605,11 @@ private:
         nvgRect(vg, 0.0f, 0.0f, static_cast<float>(w), static_cast<float>(h));
         nvgFillPaint(vg, bgGrad);
         nvgFill(vg);
+
+        if (!style.enableBackdropAnim) {
+            hasBackdropAnimation = false;
+            return;
+        }
 
         float minDim = static_cast<float>(std::min(w, h));
         float maxDim = static_cast<float>(std::max(w, h));
@@ -2531,13 +2745,13 @@ private:
         nvgStroke(vg);
     }
 
-    void DrawTextInternal(int x, int y, int w, int h, std::string_view textUtf8, Color col, bool bold, int align) {
+    void DrawTextInternal(int x, int y, int w, int h, std::string_view textUtf8, Color col, bool bold, int align, float fontScale = 1.0f) {
         if (!vg || textUtf8.empty() || w <= 0) return;
         nvgSave(vg);
         nvgIntersectScissor(vg, static_cast<float>(x), static_cast<float>(y), static_cast<float>(w), static_cast<float>(h));
 
         nvgFontFaceId(vg, bold ? fontBoldId : fontRegularId);
-        nvgFontSize(vg, 15.0f * dpiScale);
+        nvgFontSize(vg, 15.0f * dpiScale * fontScale);
         nvgFillColor(vg, col.ToNVG());
 
         float drawX = static_cast<float>(x);
