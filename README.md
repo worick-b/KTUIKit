@@ -15,6 +15,7 @@
 | **3D Gradients & Fluent API** | Vertical lighting gradients, chained modifiers (`ui.SameLine().Text(...)`), nestable RAII panels, and `ctx.ID(...)` scoping. |
 | **Zero-Copy HUD Overlays** | Embeds directly into `IDXGISwapChain1` (DX11/ReShade), Direct2D, Vulkan instanced pipelines, or Android OpenGL ES video frames. |
 | **Themes & Persistence** | One-line switching (`SilverFang`, `CyberPurple`, `VelvetRose`, `LightGlass`) with optional Registry saving and DWM title-bar sync. |
+| **Embedded Icons & Font Atlas** | [`Lucide Icons`](https://github.com/lucide-icons/lucide) (See `Lucide Icon Browser` for easy search icons).<br>Zero-dependency GDI R8 font atlas generation. |
 | **Disclaimer** | `A personal project, don't expect a dev master blaster (12" Version)`. |
 
 ## 🖥️ Backends
@@ -67,7 +68,10 @@ g++ -Os -std=c++17 -Iinclude KiraThorneUI_Demo.cpp -o KiraThorneUI_Demo.exe -lgd
 
 ```cpp
 #include "KiraThorneUI_Android.h"
-#include "KiraThorneUI_Icons.h" // Optional vector icon font (KTIcons::*)
+#include "KiraThorneUI_Icons.h" // Optional
+
+ctx.IconButton(KTUI_Icons::Activity, "Activity");
+ctx.Text(KTUI_Icons::CirclePower);
 ```
 </details>
 
@@ -76,7 +80,11 @@ g++ -Os -std=c++17 -Iinclude KiraThorneUI_Demo.cpp -o KiraThorneUI_Demo.exe -lgd
 
 ```cpp
 #include "KiraThorneUI_VK.h"
-#include "KiraThorneUI_FontGDI.h" // Optional GDI R8 glyph atlas generator
+#include "KiraThorneUI_FontGDI.h" // Optional
+
+KTUI::Context ui;
+int atlasW = 0, atlasH = 0;
+auto r8Pixels = KTUI::FontAtlasBuilderGDI::BuildR8(ui, atlasW, atlasH);
 ```
 </details>
 
@@ -88,3 +96,4 @@ g++ -Os -std=c++17 -Iinclude KiraThorneUI_Demo.cpp -o KiraThorneUI_Demo.exe -lgd
 - [x] Vulkan instanced HUD overlay backend (`KiraThorneUI_VK.h`)
 - [x] Unified themes with Windows Registry persistence & DWM title-bar sync
 - [ ] Screenshot gallery & theme showcase
+- [ ] Cross-platform `Lucide Icons` (`KiraThorneUI_Icons.h`) support across Windows & Vulkan backends
