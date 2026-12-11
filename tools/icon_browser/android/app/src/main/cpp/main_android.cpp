@@ -317,7 +317,7 @@ void RenderAppUI() {
 extern "C" {
 
 JNIEXPORT void JNICALL
-Java_com_worickb_lucidebrowser_MainActivity_nativeInit(JNIEnv* env, jobject thiz, jfloat density) {
+Java_com_worickb_lucideiconbrowser_MainActivity_nativeInit(JNIEnv* env, jobject thiz, jfloat density) {
     if (!env || !thiz) {
         return;
     }
@@ -344,19 +344,19 @@ Java_com_worickb_lucidebrowser_MainActivity_nativeInit(JNIEnv* env, jobject thiz
 }
 
 JNIEXPORT void JNICALL
-Java_com_worickb_lucidebrowser_MainActivity_nativeDestroy(JNIEnv* env, jobject) {
+Java_com_worickb_lucideiconbrowser_MainActivity_nativeDestroy(JNIEnv* env, jobject) {
     ReleaseNativeResources(env);
 }
 
 JNIEXPORT void JNICALL
-Java_com_worickb_lucidebrowser_MainActivity_nativeResize(JNIEnv*, jobject, jint w, jint h, jint topInset, jint bottomInset) {
+Java_com_worickb_lucideiconbrowser_MainActivity_nativeResize(JNIEnv*, jobject, jint w, jint h, jint topInset, jint bottomInset) {
     g_app.width = w;
     g_app.height = h;
     g_app.ui.SetSafeAreaInsets(topInset, bottomInset);
 }
 
 JNIEXPORT jint JNICALL
-Java_com_worickb_lucidebrowser_MainActivity_nativeRender(JNIEnv*, jobject) {
+Java_com_worickb_lucideiconbrowser_MainActivity_nativeRender(JNIEnv*, jobject) {
     if (g_app.width <= 0 || g_app.height <= 0 || !g_app.vg) {
         return 0;
     }
@@ -367,7 +367,7 @@ Java_com_worickb_lucidebrowser_MainActivity_nativeRender(JNIEnv*, jobject) {
 }
 
 JNIEXPORT void JNICALL
-Java_com_worickb_lucidebrowser_MainActivity_nativeTouch(JNIEnv*, jobject, jint action, jint x, jint y) {
+Java_com_worickb_lucideiconbrowser_MainActivity_nativeTouch(JNIEnv*, jobject, jint action, jint x, jint y) {
     switch (static_cast<TouchAction>(action)) {
         case TouchAction::Down: g_app.ui.OnTouchDown(x, y); break;
         case TouchAction::Up:   g_app.ui.OnTouchUp(x, y);   break;
@@ -377,7 +377,7 @@ Java_com_worickb_lucidebrowser_MainActivity_nativeTouch(JNIEnv*, jobject, jint a
 }
 
 JNIEXPORT void JNICALL
-Java_com_worickb_lucidebrowser_MainActivity_nativeTextCommit(JNIEnv* env, jobject, jstring text) {
+Java_com_worickb_lucideiconbrowser_MainActivity_nativeTextCommit(JNIEnv* env, jobject, jstring text) {
     if (!env || !text) {
         return;
     }
@@ -388,7 +388,7 @@ Java_com_worickb_lucidebrowser_MainActivity_nativeTextCommit(JNIEnv* env, jobjec
 }
 
 JNIEXPORT void JNICALL
-Java_com_worickb_lucidebrowser_MainActivity_nativeKeySpecial(JNIEnv*, jobject, jint code) {
+Java_com_worickb_lucideiconbrowser_MainActivity_nativeKeySpecial(JNIEnv*, jobject, jint code) {
     switch (static_cast<SpecialKey>(code)) {
         case SpecialKey::Backspace: g_app.ui.OnKeyBackspace(); break;
         case SpecialKey::Enter:     g_app.ui.OnKeyEnter();     break;
