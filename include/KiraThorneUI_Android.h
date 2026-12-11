@@ -104,7 +104,6 @@ struct Style {
     int touchHeight         = 38;
     int animFps             = 30;
     int backdropFps         = 15;
-    bool enableWindowScroll = true;
 	bool enableWindowScroll = true;
     bool enableBackdropAnim = true;
 };
