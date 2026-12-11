@@ -351,9 +351,8 @@ public:
         }
     }
 
-    bool ThemeSwitcherButton(int customW = 145, int customH = 34) {
-        std::string label = "Tema: ";
-        label.append(GetCurrentThemeName());
+    bool ThemeSwitcherButton(int customW = 115, int customH = 34) {
+        std::string label(GetCurrentThemeName());
         if (Button(label, customW, customH)) {
             CycleTheme();
             RequestRedraw(true);
