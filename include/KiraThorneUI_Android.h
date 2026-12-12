@@ -2043,10 +2043,12 @@ public:
         int botY = clientH - std::max(0, safeAreaBottom);
         int drawerH = std::max(S(120), botY - topY);
 
+        sideMenuBlocking = true;
         if (isOpen && touchReleased && !touchIsDraggingScroll && touchPos.x >= 0 && touchPos.x < dx) {
             isOpen = false;
             openComboId = 0;
             focusedInputId = 0;
+            touchReleased = false;
             if (onShowKeyboard) onShowKeyboard(false);
         }
 
@@ -2374,6 +2376,7 @@ private:
     bool modalBlocking = false;
     bool inModalRender = false;
 	bool inSideMenuRender = false;
+    bool sideMenuBlocking = false;
     float currentFontScale = 1.0f;
     float scrollVelocityY = 0.0f;
     int inertiaChildId = 0;
@@ -2614,7 +2617,8 @@ private:
         colCount = 1;
         disabledStack.clear();
 
-        modalBlocking = !activePopupId.empty();
+        modalBlocking = !activePopupId.empty() || sideMenuBlocking;
+        sideMenuBlocking = false;
         inModalRender = false;
         inSideMenuRender = false;
         if (animValues.size() > 256) animValues.clear();
