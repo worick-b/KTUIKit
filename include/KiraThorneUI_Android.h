@@ -7,6 +7,7 @@
 #include <GLES3/gl3.h>
 #include <android/log.h>
 #include "nanovg.h"
+#include "nanovg_gl.h"
 
 #include <algorithm>
 #include <chrono>
@@ -14,6 +15,7 @@
 #include <cstdint>
 #include <fstream>
 #include <functional>
+#include <list>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -132,6 +134,7 @@ public:
 
     std::function<void()> onRequestRedraw;
     std::function<void(bool show)> onShowKeyboard;
+    std::function<bool(uint32_t codepoint, int cellSize, std::vector<uint8_t>& outRgba)> onRasterizeGlyph;
 
     struct [[nodiscard]] PanelScope {
         Context& ctx;
@@ -451,8 +454,6 @@ public:
         };
         addSysFallback("fallback-sym", "/system/fonts/NotoSansSymbols-Regular-Subsetted.ttf");
         addSysFallback("fallback-sym2", "/system/fonts/NotoSansSymbols-Regular-Subsetted2.ttf");
-        addSysFallback("fallback-emoji", "/system/fonts/NotoColorEmoji.ttf");
-        addSysFallback("fallback-cjk", "/system/fonts/NotoSansCJK-Regular.ttc");
         return (fontRegularId >= 0);
     }
 
@@ -473,6 +474,7 @@ public:
     }
 
     void Shutdown() {
+        ReleaseGlyphAtlas();
         textWidthCacheRegular.clear();
         textWidthCacheBold.clear();
         wrapTextCache.clear();
@@ -2086,6 +2088,190 @@ private:
 
     int fontRegularId = -1;
     int fontBoldId = -1;
+    static constexpr int kAtlasSize = 2048;
+    static constexpr int kCellSize = 40;
+    static constexpr int kAtlasCols = kAtlasSize / kCellSize;
+    static constexpr int kMaxAtlasGlyphs = kAtlasCols * kAtlasCols;
+
+    struct AtlasGlyph {
+        int slot = 0;
+        std::list<uint32_t>::iterator lruIt;
+    };
+
+    GLuint glyphAtlasTex = 0;
+    int glyphAtlasNvgImg = -1;
+    std::unordered_map<uint32_t, AtlasGlyph> glyphAtlasMap;
+    std::list<uint32_t> glyphLruOrder;
+    std::vector<uint8_t> glyphScratchRgba;
+
+    void ReleaseGlyphAtlas() {
+        if (vg && glyphAtlasNvgImg >= 0) nvgDeleteImage(vg, glyphAtlasNvgImg);
+        glyphAtlasNvgImg = -1;
+        if (glyphAtlasTex != 0) {
+            glDeleteTextures(1, &glyphAtlasTex);
+            glyphAtlasTex = 0;
+        }
+        glyphAtlasMap.clear();
+        glyphLruOrder.clear();
+        glyphScratchRgba.clear();
+    }
+
+    bool EnsureGlyphAtlasCreated() {
+        if (glyphAtlasTex != 0 && glyphAtlasNvgImg >= 0) return true;
+        if (!vg) return false;
+        glGenTextures(1, &glyphAtlasTex);
+        if (glyphAtlasTex == 0) return false;
+
+        glBindTexture(GL_TEXTURE_2D, glyphAtlasTex);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, kAtlasSize, kAtlasSize, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+        glBindTexture(GL_TEXTURE_2D, 0);
+
+        glyphAtlasNvgImg = nvglCreateImageFromHandleGLES3(vg, glyphAtlasTex, kAtlasSize, kAtlasSize, NVG_IMAGE_NODELETE);
+        return (glyphAtlasNvgImg >= 0);
+    }
+
+    static uint32_t DecodeUtf8Step(std::string_view s, size_t& i) noexcept {
+        auto byteAt = [&](size_t pos) noexcept -> uint32_t {
+            return static_cast<uint32_t>(static_cast<unsigned char>(s.at(pos)));
+        };
+        uint32_t c0 = byteAt(i);
+        if (c0 < 0x80u) { ++i; return c0; }
+        if ((c0 & 0xE0u) == 0xC0u && i + 1 < s.size()) {
+            uint32_t cp = ((c0 & 0x1Fu) << 6) | (byteAt(i + 1) & 0x3Fu);
+            i += 2; return cp;
+        }
+        if ((c0 & 0xF0u) == 0xE0u && i + 2 < s.size()) {
+            uint32_t cp = ((c0 & 0x0Fu) << 12) | ((byteAt(i + 1) & 0x3Fu) << 6) | (byteAt(i + 2) & 0x3Fu);
+            i += 3; return cp;
+        }
+        if ((c0 & 0xF8u) == 0xF0u && i + 3 < s.size()) {
+            uint32_t cp = ((c0 & 0x07u) << 18) | ((byteAt(i + 1) & 0x3Fu) << 12) |
+                          ((byteAt(i + 2) & 0x3Fu) << 6) | (byteAt(i + 3) & 0x3Fu);
+            i += 4; return cp;
+        }
+        ++i;
+        return 0xFFFDu;
+    }
+
+    static constexpr bool IsSkippedModifier(uint32_t cp) noexcept {
+        return cp == 0xFE0Fu || cp == 0x200Du || (cp >= 0x1F3FBu && cp <= 0x1F3FFu);
+    }
+
+    static constexpr bool IsAtlasGlyphCodepoint(uint32_t cp) noexcept {
+        return (cp >= 0x3000u && cp <= 0x30FFu) || (cp >= 0x3400u && cp <= 0x9FFFu) ||
+               (cp >= 0xAC00u && cp <= 0xD7AFu) || (cp >= 0xFF00u && cp <= 0xFFEFu) ||
+               (cp >= 0x1F000u && cp <= 0x1FAFFu) || (cp >= 0x2600u && cp <= 0x27BFu);
+    }
+
+    static bool HasAtlasOrModifier(std::string_view s) noexcept {
+        size_t i = 0;
+        while (i < s.size()) {
+            uint32_t cp = DecodeUtf8Step(s, i);
+            if (IsSkippedModifier(cp) || IsAtlasGlyphCodepoint(cp)) return true;
+        }
+        return false;
+    }
+    int GetOrUploadAtlasSlot(uint32_t cp) {
+        if (auto it = glyphAtlasMap.find(cp); it != glyphAtlasMap.end()) {
+            glyphLruOrder.splice(glyphLruOrder.begin(), glyphLruOrder, it->second.lruIt);
+            return it->second.slot;
+        }
+        if (!onRasterizeGlyph || !EnsureGlyphAtlasCreated()) return -1;
+
+        glyphScratchRgba.clear();
+        if (!onRasterizeGlyph(cp, kCellSize, glyphScratchRgba) ||
+            glyphScratchRgba.size() < static_cast<size_t>(kCellSize * kCellSize * 4)) {
+            return -1;
+        }
+
+        int slot = static_cast<int>(glyphAtlasMap.size());
+        if (slot >= kMaxAtlasGlyphs) {
+            uint32_t victim = glyphLruOrder.back();
+            glyphLruOrder.pop_back();
+            auto vit = glyphAtlasMap.find(victim);
+            slot = vit->second.slot;
+            glyphAtlasMap.erase(vit);
+        }
+
+        glBindTexture(GL_TEXTURE_2D, glyphAtlasTex);
+        glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+        glTexSubImage2D(GL_TEXTURE_2D, 0, (slot % kAtlasCols) * kCellSize, (slot / kAtlasCols) * kCellSize,
+                        kCellSize, kCellSize, GL_RGBA, GL_UNSIGNED_BYTE, glyphScratchRgba.data());
+        glBindTexture(GL_TEXTURE_2D, 0);
+
+        glyphLruOrder.push_front(cp);
+        glyphAtlasMap.emplace(cp, AtlasGlyph{ slot, glyphLruOrder.begin() });
+        return slot;
+    }
+
+    float MeasureMixedRun(std::string_view s, float pxSize) {
+        float x = 0.0f;
+        size_t i = 0;
+        size_t runStart = 0;
+        auto flushRun = [&](size_t end) {
+            if (end > runStart) {
+                x += nvgTextBounds(vg, 0.0f, 0.0f, s.data() + runStart, s.data() + end, nullptr);
+            }
+        };
+        while (i < s.size()) {
+            size_t cur = i;
+            uint32_t cp = DecodeUtf8Step(s, i);
+            if (IsSkippedModifier(cp) || IsAtlasGlyphCodepoint(cp)) {
+                flushRun(cur);
+                if (IsAtlasGlyphCodepoint(cp)) x += pxSize;
+                runStart = i;
+            }
+        }
+        flushRun(s.size());
+        return x;
+    }
+
+    void DrawMixedRun(float startX, float midY, std::string_view s, Color col, float pxSize) {
+        float x = startX;
+        size_t i = 0;
+        size_t runStart = 0;
+        auto flushRun = [&](size_t end) {
+            if (end > runStart) {
+                nvgTextAlign(vg, NVG_ALIGN_LEFT | NVG_ALIGN_MIDDLE);
+                nvgFillColor(vg, col.ToNVG());
+                x = nvgText(vg, x, midY, s.data() + runStart, s.data() + end);
+            }
+        };
+        while (i < s.size()) {
+            size_t cur = i;
+            uint32_t cp = DecodeUtf8Step(s, i);
+            if (IsSkippedModifier(cp) || IsAtlasGlyphCodepoint(cp)) {
+                flushRun(cur);
+                if (IsAtlasGlyphCodepoint(cp)) {
+                    int slot = GetOrUploadAtlasSlot(cp);
+                    if (slot >= 0 && glyphAtlasNvgImg >= 0) {
+                        float u = static_cast<float>((slot % kAtlasCols) * kCellSize);
+                        float v = static_cast<float>((slot / kAtlasCols) * kCellSize);
+                        float scale = pxSize / static_cast<float>(kCellSize);
+                        float drawY = midY - pxSize * 0.5f;
+                        NVGpaint imgPaint = nvgImagePattern(
+                            vg, x - u * scale, drawY - v * scale,
+                            static_cast<float>(kAtlasSize) * scale,
+                            static_cast<float>(kAtlasSize) * scale,
+                            0.0f, glyphAtlasNvgImg, 1.0f
+                        );
+                        nvgBeginPath(vg);
+                        nvgRect(vg, x, drawY, pxSize, pxSize);
+                        nvgFillPaint(vg, imgPaint);
+                        nvgFill(vg);
+                    }
+                    x += pxSize;
+                }
+                runStart = i;
+            }
+        }
+        flushRun(s.size());
+    }
+
     std::unordered_map<std::string, int> textWidthCacheRegular;
     std::unordered_map<std::string, int> textWidthCacheBold;
 
@@ -2548,9 +2734,12 @@ private:
         if (it != cache.end()) return it->second;
         if (cache.size() > 512) cache.clear();
 
+        float pxSize = 15.0f * dpiScale;
         nvgFontFaceId(vg, bold ? fontBoldId : fontRegularId);
-        nvgFontSize(vg, 15.0f * dpiScale);
-        float adv = nvgTextBounds(vg, 0.0f, 0.0f, textUtf8.data(), textUtf8.data() + textUtf8.size(), nullptr);
+        nvgFontSize(vg, pxSize);
+        float adv = HasAtlasOrModifier(textUtf8)
+            ? MeasureMixedRun(textUtf8, pxSize)
+            : nvgTextBounds(vg, 0.0f, 0.0f, textUtf8.data(), textUtf8.data() + textUtf8.size(), nullptr);
         int w = static_cast<int>(std::ceil(adv));
         cache.insert_or_assign(std::move(key), w);
         return w;
@@ -2765,6 +2954,16 @@ private:
         nvgFontFaceId(vg, bold ? fontBoldId : fontRegularId);
         nvgFontSize(vg, 15.0f * dpiScale * fontScale);
         nvgFillColor(vg, col.ToNVG());
+		float pxSize = 15.0f * dpiScale * fontScale;
+        if (HasAtlasOrModifier(textUtf8)) {
+            float totalW = MeasureMixedRun(textUtf8, pxSize);
+            float startX = static_cast<float>(x);
+            if (align == ALIGN_CENTER) startX = x + (w - totalW) * 0.5f;
+            else if (align == ALIGN_RIGHT) startX = x + w - totalW;
+            DrawMixedRun(startX, y + h * 0.5f, textUtf8, col, pxSize);
+            nvgRestore(vg);
+            return;
+        }
 
         float drawX = static_cast<float>(x);
         int nvgAlign = NVG_ALIGN_MIDDLE;
