@@ -503,6 +503,7 @@ public:
         touchDown = true;
         touchClicked = true;
         touchIsDraggingScroll = false;
+        touchEndedAfterDrag = false;
         scrollVelocityY = 0.0f;
         inertiaChildId = 0;
         touchDownTimeMs = NowMs();
@@ -550,6 +551,7 @@ public:
         touchPos = { x, y };
         touchDown = false;
         touchReleased = true;
+        touchEndedAfterDrag = touchIsDraggingScroll;
         if (!touchIsDraggingScroll) {
             scrollVelocityY = 0.0f;
         }
@@ -1632,7 +1634,7 @@ public:
         bool disabled = IsDisabled();
 
         bool touched = RegisterInteractive(x, y, w, h, disabled);
-        bool clicked = touched && touchReleased && !touchIsDraggingScroll;
+        bool clicked = touched && touchReleased && !touchIsDraggingScroll && !touchEndedAfterDrag;
 
         float pressT = Animate(id * 2, (touched && touchDown && !touchIsDraggingScroll) ? 1.0f : 0.0f, 18.0f);
         float selT   = Animate(id * 2 + 1, selected ? 1.0f : 0.0f, 18.0f);
@@ -2043,12 +2045,14 @@ public:
         int botY = clientH - std::max(0, safeAreaBottom);
         int drawerH = std::max(S(120), botY - topY);
 
-        sideMenuBlocking = true;
-        if (isOpen && touchReleased && !touchIsDraggingScroll && touchPos.x >= 0 && touchPos.x < dx) {
+        sideMenuBlocking = isOpen || (slideT > 0.01f);
+        if (isOpen && touchReleased && !touchIsDraggingScroll && !touchEndedAfterDrag &&
+            touchPos.x >= 0 && touchPos.x < dx) {
             isOpen = false;
             openComboId = 0;
             focusedInputId = 0;
             touchReleased = false;
+            touchEndedAfterDrag = false;
             if (onShowKeyboard) onShowKeyboard(false);
         }
 
@@ -2302,6 +2306,7 @@ private:
     bool touchClicked = false;
     bool touchReleased = false;
     bool touchIsDraggingScroll = false;
+    bool touchEndedAfterDrag = false;
     uint64_t touchDownTimeMs = 0;
 
     std::vector<RectI> interactiveRects;
@@ -2685,6 +2690,7 @@ private:
         if (touchReleased) {
             touchPos = { -1, -1 };
             touchReleased = false;
+            touchEndedAfterDrag = false;
         }
         touchClicked = false;
         pendingTextCommits.clear();
