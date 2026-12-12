@@ -440,6 +440,19 @@ public:
         if (fontBoldId < 0) {
             fontBoldId = fontRegularId;
         }
+        auto addSysFallback = [&](const char* name, const char* path) {
+            int fb = nvgCreateFont(vg, name, path);
+            if (fb >= 0) {
+                nvgAddFallbackFontId(vg, fontRegularId, fb);
+                if (fontBoldId >= 0 && fontBoldId != fontRegularId) {
+                    nvgAddFallbackFontId(vg, fontBoldId, fb);
+                }
+            }
+        };
+        addSysFallback("fallback-sym", "/system/fonts/NotoSansSymbols-Regular-Subsetted.ttf");
+        addSysFallback("fallback-sym2", "/system/fonts/NotoSansSymbols-Regular-Subsetted2.ttf");
+        addSysFallback("fallback-emoji", "/system/fonts/NotoColorEmoji.ttf");
+        addSysFallback("fallback-cjk", "/system/fonts/NotoSansCJK-Regular.ttc");
         return (fontRegularId >= 0);
     }
 
